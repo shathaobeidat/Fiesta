@@ -1,0 +1,354 @@
+import { useEffect, useState } from 'react'
+import { api } from '../../lib/api.js'
+import { useApi } from '../../lib/useApi.js'
+import {
+  DateRangeField, Drawer, ErrorState, Icon, ListTable, Modal, Money, SearchField, SelectField, Stage, TX_TYPES,
+  chips, errorMessage, fmt, isoDate, useAdmin, useFilters, useFormErrors, useList, useToast,
+} from '../ui.jsx'
+
+/*
+ * Orders, Payments (new) and Finance — same markup and behaviour as the previous admin
+ * (orders.js, order-drawer.js, finance.js). Paid orders are read-only, as before.
+ */
+
+/** One booking, shown like the previous checkout drawer (one order = one service from one vendor). */
+export function OrderDrawer({ id, reference, onClose }) {
+  const res = useApi(`/admin/orders/${id}`)
+  const { currency } = useAdmin()
+  const [other, setOther] = useState(null)
+  const data = res.data?.data
+  const sub = data?.suborders ?? []
+  const subTotal = sub.reduce((s, x) => s + Number(x.total_amount), 0)
+  const consistent = data ? Math.abs(subTotal - Number(data.order.total_amount)) < 0.01 : true
+
+  return (
+    <>
+      <Drawer
+        onClose={onClose}
+        eyebrow={data ? `Booking · ${sub.length} vendor${sub.length === 1 ? '' : 's'}` : 'Booking'}
+        title={data?.order.reference ?? reference ?? 'Loading order…'}
+        chipsEl={data && <>{chips.payment(data.order.payment_status)} {data.order.fulfillment_status && <Stage status={data.order.fulfillment_status} />}</>}
+      >
+        {res.error ? <ErrorState message={errorMessage(res.error)} onRetry={res.reload} /> : data && (
+          <>
+            <div className="order-summary">
+              <div><span>Placed</span><strong>{fmt.dateTime(data.order.created_at)}</strong></div>
+              <div><span>Paid</span><strong>{data.order.paid_at ? fmt.dateTime(data.order.paid_at) : 'Not paid'}</strong></div>
+              <div><span>Booking total</span><strong><Money value={data.order.total_amount} /></strong></div>
+            </div>
+            <section className="detail-section" style={{ marginTop: 24 }}>
+              <h3>Customer</h3>
+              <dl className="dl">
+                <dt>Name</dt><dd>{data.customer.name || '—'}</dd>
+                <dt>Email</dt><dd>{data.customer.email || '—'}</dd>
+                <dt>Phone</dt><dd>{data.customer.phone || '—'}</dd>
+              </dl>
+            </section>
+            <section className="detail-section">
+              <h3>Event</h3>
+              <dl className="dl">
+                <dt>Area</dt><dd>{data.event.area || '—'}</dd>
+                <dt>Address</dt><dd>{data.event.address || '—'}</dd>
+                <dt>Event ends</dt><dd>{data.event.end_time || '—'}</dd>
+                <dt>Location</dt><dd>{data.event.map_url ? <a href={data.event.map_url} target="_blank" rel="noreferrer">Open in Google Maps</a> : 'Not pinned'}</dd>
+              </dl>
+            </section>
+            <section className="detail-section">
+              <h3>Customer payment</h3>
+              <div className="suborder">
+                {data.payments.length ? data.payments.map((p) => (
+                  <div className="line-item" key={p.id}>
+                    <div>
+                      <div className="title">{fmt.label(p.method || 'Payment')}</div>
+                      <div className="meta"><span className="ref">{p.reference || 'No reference'}</span><span>{fmt.dateTime(p.paid_at)}</span></div>
+                    </div>
+                    <div className="right"><Money value={p.amount} /><div style={{ marginTop: 4 }}>{chips.transaction(p.status)}</div></div>
+                  </div>
+                )) : <div className="line-item"><div className="meta">No customer payment has been recorded for this booking.</div></div>}
+              </div>
+            </section>
+            <section className="detail-section">
+              <h3>Vendor breakdown</h3>
+              {sub.length ? sub.map((s, i) => (
+                <article className="suborder" key={s.id}>
+                  <header className="suborder-head">
+                    <div className="who">
+                      <strong>{s.vendor.business_name || s.vendor.name || 'Vendor'}</strong>
+                      <span>Booking {i + 1} of {sub.length} · <span className="ref">{s.reference}</span></span>
+                    </div>
+                    <Stage status={s.status} />
+                    <span><Money value={s.total_amount} /></span>
+                  </header>
+                  {s.items.map((item) => (
+                    <div className="line-item" key={item.id}>
+                      <div>
+                        <div className="title">{item.service_name}</div>
+                        <div className="meta">
+                          {item.category && <span>{item.category}</span>}
+                          <span>Qty <strong className="tabular">{fmt.integer(item.quantity)}</strong> × {fmt.moneyText(item.unit_price, currency)}</span>
+                          <span>Event {fmt.date(item.event_date)}</span>
+                        </div>
+                      </div>
+                      <div className="right"><Money value={item.total_price} /><div style={{ marginTop: 4 }}><Stage status={item.status} /></div></div>
+                    </div>
+                  ))}
+                </article>
+              )) : <div className="note"><Icon name="info" /><span>This booking has no vendor part.</span></div>}
+              <div className="order-total">
+                <span className="muted">Customer paid once for this booking</span>
+                <strong><Money value={data.order.total_amount} /></strong>
+              </div>
+              {!consistent && <div className="note warning" style={{ marginTop: 12 }}><Icon name="alert" /><span>Vendor parts add up to {fmt.moneyText(subTotal, currency)}, which differs from the booking total.</span></div>}
+            </section>
+            {data.same_checkout.length > 0 && (
+              <section className="detail-section">
+                <h3>Paid in the same checkout</h3>
+                <div className="suborder">
+                  {data.same_checkout.map((o) => (
+                    <button type="button" className="line-item" key={o.id} onClick={() => setOther(o)} style={{ width: '100%', background: 'none', border: 0, borderBottom: '1px solid var(--line)', textAlign: 'left', cursor: 'pointer', font: 'inherit' }}>
+                      <div><div className="title">{o.service_name}</div><div className="meta"><span>{o.vendor}</span><span className="ref">{o.reference}</span></div></div>
+                      <div className="right"><Money value={o.total_amount} /></div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+            <div className="note" style={{ marginTop: 22 }}><Icon name="lock" /><span>Paid orders cannot be edited or cancelled here. Each vendor updates the fulfillment status of their own booking, and only the vendor can cancel it (with a full refund).</span></div>
+          </>
+        )}
+      </Drawer>
+      {other && <OrderDrawer id={other.id} reference={other.reference} onClose={() => setOther(null)} />}
+    </>
+  )
+}
+
+const PAYMENT_OPTIONS = [['', 'Any payment status'], ['paid', 'Paid'], ['pending', 'Pending'], ['failed', 'Failed'], ['refunded', 'Refunded']]
+const STAGE_OPTIONS = [['', 'Any fulfillment status'], ['confirmed', 'Not started'], ['preparing', 'Preparing'], ['ready', 'Ready'], ['in_progress', 'In progress'], ['completed', 'Completed']]
+
+export function Orders() {
+  const [f, set] = useFilters()
+  const { order, ...query } = f
+  const list = useList('/orders', query)
+  const [open, setOpen] = useState(null)
+  // Deep link: /admin/orders?order=123 opens that order directly (as before).
+  useEffect(() => { if (order && /^\d+$/.test(order)) setOpen({ id: order }) }, [order])
+  const filtered = ['search', 'payment_status', 'fulfillment_status', 'date_from', 'date_to'].some((k) => f[k])
+
+  return (
+    <>
+      <section className="panel">
+        <form className="toolbar" role="search" aria-label="Filter orders" onSubmit={(e) => e.preventDefault()}>
+          <SearchField id="f-search" label="Search orders" placeholder="Search by reference, customer, vendor or service" value={f.search} onChange={(search) => set({ search })} />
+          <SelectField id="f-payment" label="Payment status" value={f.payment_status} onChange={(v) => set({ payment_status: v })} options={PAYMENT_OPTIONS} />
+          <SelectField id="f-fulfillment" label="Fulfillment status" value={f.fulfillment_status} onChange={(v) => set({ fulfillment_status: v })} options={STAGE_OPTIONS} />
+          <DateRangeField id="f" label="Order date" fromTitle="Placed from" toTitle="Placed to" from={f.date_from} to={f.date_to} onChange={set} />
+        </form>
+        <ListTable
+          list={list}
+          caption="Bookings"
+          columns={6}
+          head={<tr><th scope="col">Booking</th><th scope="col">Customer</th><th scope="col" className="hide-sm">Placed</th><th scope="col" className="num">Amount</th><th scope="col">Payment</th><th scope="col" className="hide-sm">Fulfillment</th></tr>}
+          renderRow={(o) => (
+            <>
+              <td><span className="ref">{o.reference}</span><div className="cell-sub">{o.service_name}{o.vendor && ` · ${o.vendor}`}</div></td>
+              <td><div className="cell-main">{o.customer?.name || '—'}</div><div className="cell-sub hide-sm">{o.customer?.email || ''}</div></td>
+              <td className="hide-sm nowrap"><div>{fmt.date(o.created_at)}</div><div className="cell-sub">{fmt.time(o.created_at)}</div></td>
+              <td className="num"><Money value={o.total_amount} /></td>
+              <td>{chips.payment(o.payment_status)}</td>
+              <td className="hide-sm">{o.fulfillment_status ? <Stage status={o.fulfillment_status} /> : <span className="stage-none">—</span>}</td>
+            </>
+          )}
+          onRowClick={(o) => setOpen(o)}
+          rowLabel={(o) => `Open order ${o.reference}`}
+          empty={{ title: 'No orders yet', text: 'Bookings will appear here as soon as customers place orders.' }}
+          noResults={{ title: 'No orders match', text: 'Try another reference or customer name, or widen the date range.' }}
+          filtered={filtered}
+          onClear={() => set({ search: '', payment_status: '', fulfillment_status: '', date_from: '', date_to: '' })}
+          onPage={(page) => set({ page })}
+        />
+      </section>
+      <p className="hint" style={{ marginTop: 12 }}>Each row is one booking: one service from one vendor. Bookings the customer paid for together share a checkout, shown inside each booking.</p>
+      {open && <OrderDrawer id={open.id} reference={open.reference} onClose={() => { setOpen(null); if (order) set({ order: '' }) }} />}
+    </>
+  )
+}
+
+/** New page, in the same style as Finance: Stripe card payments and refunds. */
+export function Payments() {
+  const { currency } = useAdmin()
+  // Paid by default, so the totals are money actually collected (pending = a Stripe page opened but not paid).
+  const [f, set] = useFilters({ type: 'customer_payment', status: 'paid' })
+  const list = useList('/transactions', f)
+  const [open, setOpen] = useState(null)
+  const totals = list.response?.totals ?? {}
+  const filtered = ['search', 'date_from', 'date_to'].some((k) => f[k])
+
+  return (
+    <>
+      <section className="panel">
+        <div className="totals" role="group" aria-label="Totals by type (select to filter)">
+          {[['customer_payment', 'Customer payments'], ['refund', 'Refunds']].map(([type, text]) => (
+            <button key={type} className="total-cell" type="button" aria-pressed={f.type === type} onClick={() => set({ type })}>
+              <span>{text}</span><strong>{list.response ? fmt.moneyText(totals[type], currency) : '—'}</strong>
+            </button>
+          ))}
+          <div className="total-cell" aria-live="polite"><span>Net collected</span><strong>{list.response ? fmt.moneyText(Number(totals.customer_payment || 0) - Number(totals.refund || 0), currency) : '—'}</strong></div>
+        </div>
+        <p className="hint" style={{ padding: '8px 18px', borderBottom: '1px solid var(--line)', background: 'var(--surface-2)' }}>Totals follow the filters below. Payments are taken through Stripe (test mode); refunds go back to the customer&apos;s card. Select a total to switch between payments and refunds.</p>
+        <form className="toolbar" role="search" aria-label="Filter payments" onSubmit={(e) => e.preventDefault()}>
+          <SearchField id="f-search" label="Search payments" placeholder="Search reference, order or vendor" value={f.search} onChange={(search) => set({ search })} />
+          <SelectField id="f-status" label="Status" value={f.status} onChange={(status) => set({ status })} options={[['', 'Any status'], ['paid', 'Paid'], ['pending', 'Pending'], ['failed', 'Failed']]} />
+          <DateRangeField id="f" label="Payment date" from={f.date_from} to={f.date_to} onChange={set} />
+        </form>
+        <ListTable
+          list={list}
+          caption="Payments"
+          columns={7}
+          head={<tr><th scope="col">Booking</th><th scope="col">Customer</th><th scope="col" className="hide-sm">Vendor</th><th scope="col" className="num">Amount</th><th scope="col">Status</th><th scope="col" className="hide-sm">Method &amp; reference</th><th scope="col" className="hide-sm">Date</th></tr>}
+          renderRow={(t) => (
+            <>
+              <td>{t.order ? <><button className="btn btn-sm btn-ghost ref" type="button" onClick={() => setOpen(t.order)} style={{ padding: '0 6px', marginLeft: -6 }}>{t.order.reference}</button><div className="cell-sub">{t.order.service}</div></> : <span className="muted">—</span>}</td>
+              <td><div className="cell-main">{t.order?.customer || '—'}</div></td>
+              <td className="hide-sm">{t.vendor ? (t.vendor.business_name || t.vendor.name) : <span className="muted">—</span>}</td>
+              <td className="num"><Money value={t.amount} /></td>
+              <td>{chips.transaction(t.status)}</td>
+              <td className="hide-sm"><div>{fmt.label(t.payment_method || '—')}</div>{t.reference && <div className="cell-sub ref" style={{ fontWeight: 500 }}>{t.reference}</div>}</td>
+              <td className="hide-sm nowrap"><div>{fmt.date(t.paid_at || t.created_at)}</div><div className="cell-sub">{t.paid_at ? 'Paid' : 'Created'}</div></td>
+            </>
+          )}
+          onRowClick={(t) => t.order && setOpen(t.order)}
+          empty={{ title: f.type === 'refund' ? 'No refunds recorded' : 'No payments recorded', text: f.type === 'refund' ? 'Refunds appear here when a vendor cancels a paid booking or a slot was taken before payment.' : 'Card payments appear here once customers pay through Stripe.' }}
+          noResults={{ title: 'No payments match', text: 'Try another reference, status or date range.' }}
+          filtered={filtered}
+          onClear={() => set({ search: '', date_from: '', date_to: '' })}
+          onPage={(page) => set({ page })}
+        />
+      </section>
+      <div className="note" style={{ marginTop: 16, maxWidth: 820 }}><Icon name="info" /><span>Payments are created by Stripe Checkout and confirmed by Stripe&apos;s webhook; they cannot be edited here. Refunds are issued automatically when a vendor cancels a paid booking.</span></div>
+      {open && <OrderDrawer id={open.checkout_id ?? open.id} reference={open.reference} onClose={() => setOpen(null)} />}
+    </>
+  )
+}
+
+/** Record a completed (or failed) vendor payout — the previous "Record vendor payout" dialog. */
+function PayoutModal({ tx, onClose, onDone }) {
+  const { currency } = useAdmin()
+  const toast = useToast()
+  const { submit, fieldError, invalid } = useFormErrors()
+  const [busy, setBusy] = useState(false)
+  const [v, setV] = useState({ status: 'paid', payment_method: 'Bank transfer', paid_at: isoDate(new Date()), transaction_reference: '', confirm_transfer_completed: false })
+  const vendor = tx.vendor?.business_name || tx.vendor?.name || 'vendor'
+  const save = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    const body = v.status === 'paid' ? v : { status: 'failed' }
+    const res = await submit(() => api.patch(`/admin/transactions/${tx.id}/payout`, body))
+    setBusy(false)
+    if (res) { toast(res.data.message); onDone() }
+  }
+  return (
+    <Modal
+      title="Record vendor payout"
+      text={`${fmt.moneyText(tx.amount, currency)} to ${vendor}. Record this only after the money has actually been transferred.`}
+      onClose={onClose}
+      foot={<><button className="btn btn-secondary" type="button" onClick={onClose}>Cancel</button><button className={`btn btn-dark${busy ? ' is-loading' : ''}`} type="submit" form="payout-form" disabled={busy}>Save record</button></>}
+    >
+      <form id="payout-form" noValidate onSubmit={save}>
+        <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className="label" style={{ marginBottom: 6 }}>Outcome</legend>
+          <div className="choice">
+            {[['paid', 'Transfer completed'], ['failed', 'Transfer failed']].map(([val, text]) => (
+              <label key={val}><input className="sr-only" type="radio" name="status" value={val} checked={v.status === val} onChange={() => setV({ ...v, status: val })} /><span>{text}</span></label>
+            ))}
+          </div>
+          {fieldError('status')}
+        </fieldset>
+        {v.status === 'paid' && (
+          <div>
+            <div className="field-row" style={{ marginTop: 16 }}>
+              <div className="field">
+                <label className="label" htmlFor="p-method">Payout method</label>
+                <input className="input" id="p-method" maxLength={100} placeholder="e.g. Bank transfer" value={v.payment_method} onChange={(e) => setV({ ...v, payment_method: e.target.value })} {...invalid('payment_method')} />
+                {fieldError('payment_method')}
+              </div>
+              <div className="field">
+                <label className="label" htmlFor="p-date">Date completed</label>
+                <input className="input" id="p-date" type="date" max={isoDate(new Date())} value={v.paid_at} onChange={(e) => setV({ ...v, paid_at: e.target.value })} {...invalid('paid_at')} />
+                {fieldError('paid_at')}
+              </div>
+            </div>
+            <div className="field">
+              <label className="label" htmlFor="p-ref">Transfer reference</label>
+              <input className="input" id="p-ref" maxLength={255} placeholder="Reference from the bank statement" autoComplete="off" value={v.transaction_reference} onChange={(e) => setV({ ...v, transaction_reference: e.target.value })} {...invalid('transaction_reference')} />
+              {fieldError('transaction_reference')}
+            </div>
+            <div className="field">
+              <label className="checkbox"><input type="checkbox" checked={v.confirm_transfer_completed} onChange={(e) => setV({ ...v, confirm_transfer_completed: e.target.checked })} /> I confirm this transfer has been completed and the reference is correct.</label>
+              {fieldError('confirm_transfer_completed')}
+            </div>
+          </div>
+        )}
+      </form>
+    </Modal>
+  )
+}
+
+export function Finance() {
+  const { currency } = useAdmin()
+  const [f, set] = useFilters()
+  const list = useList('/transactions', f)
+  const vendors = useApi('/admin/vendors/options')
+  const [open, setOpen] = useState(null)
+  const [payout, setPayout] = useState(null)
+  const totals = list.response?.totals ?? {}
+  const filtered = ['search', 'type', 'status', 'vendor_id', 'date_from', 'date_to'].some((k) => f[k])
+  const CELLS = [['customer_payment', 'Customer payments'], ['platform_commission', 'Platform commission'], ['vendor_earning', 'Vendor earnings'], ['vendor_payout', 'Vendor payouts']]
+
+  return (
+    <>
+      <section className="panel">
+        <div className="totals" role="group" aria-label="Totals by transaction type (select to filter)">
+          {CELLS.map(([type, text]) => (
+            <button key={type} className="total-cell" type="button" aria-pressed={f.type === type} onClick={() => set({ type: f.type === type ? '' : type })}>
+              <span>{text}</span><strong>{list.response ? fmt.moneyText(totals[type], currency) : '—'}</strong>
+            </button>
+          ))}
+        </div>
+        <p className="hint" style={{ padding: '8px 18px', borderBottom: '1px solid var(--line)', background: 'var(--surface-2)' }}>Totals follow the filters below and leave out failed transactions unless you filter by status. Select a total to show only that type.</p>
+        <form className="toolbar" role="search" aria-label="Filter transactions" onSubmit={(e) => e.preventDefault()}>
+          <SearchField id="f-search" label="Search transactions" placeholder="Search reference, order or vendor" value={f.search} onChange={(search) => set({ search })} />
+          <SelectField id="f-type" label="Type" value={f.type} onChange={(type) => set({ type })} options={[['', 'All types'], ...CELLS, ['refund', 'Refunds']]} />
+          <SelectField id="f-status" label="Status" value={f.status} onChange={(status) => set({ status })} options={[['', 'Any status'], ['pending', 'Pending'], ['available', 'Available'], ['paid', 'Paid'], ['failed', 'Failed']]} />
+          <SelectField id="f-vendor" label="Vendor" value={f.vendor_id} onChange={(vendor_id) => set({ vendor_id })} options={[['', 'All vendors'], ...(vendors.data?.data ?? []).map((x) => [String(x.id), x.label])]} />
+          <DateRangeField id="f" label="Transaction date" from={f.date_from} to={f.date_to} onChange={set} />
+        </form>
+        <ListTable
+          list={list}
+          caption="Financial transactions"
+          columns={8}
+          head={<tr><th scope="col">Type</th><th scope="col">Order</th><th scope="col" className="hide-sm">Vendor</th><th scope="col" className="num">Amount</th><th scope="col">Status</th><th scope="col" className="hide-sm">Method &amp; reference</th><th scope="col" className="hide-sm">Date</th><th scope="col" className="actions"><span className="sr-only">Actions</span></th></tr>}
+          renderRow={(t) => (
+            <>
+              <td className="nowrap"><div className="cell-main">{TX_TYPES[t.type] || t.type}</div></td>
+              <td>{t.order ? <button className="btn btn-sm btn-ghost ref" type="button" onClick={() => setOpen(t.order)} style={{ padding: '0 6px', marginLeft: -6 }}>{t.order.reference}</button> : <span className="muted">—</span>}</td>
+              <td className="hide-sm">{t.vendor ? (t.vendor.business_name || t.vendor.name) : <span className="muted">—</span>}</td>
+              <td className="num"><Money value={t.amount} /></td>
+              <td>{chips.transaction(t.status)}</td>
+              <td className="hide-sm"><div>{t.payment_method || '—'}</div>{t.reference && <div className="cell-sub ref" style={{ fontWeight: 500 }}>{t.reference}</div>}</td>
+              <td className="hide-sm nowrap"><div>{fmt.date(t.paid_at || t.created_at)}</div><div className="cell-sub">{t.paid_at ? 'Paid' : 'Created'}</div></td>
+              <td className="actions">{t.type === 'vendor_payout' && ['pending', 'available'].includes(t.status) && <button className="btn btn-sm btn-secondary" type="button" onClick={() => setPayout(t)}>Record transfer</button>}</td>
+            </>
+          )}
+          empty={{ title: 'No transactions recorded', text: 'Payments, commission, earnings and payouts will appear here once orders are paid.' }}
+          noResults={{ title: 'No transactions match', text: 'Try another type, status, vendor or date range.' }}
+          filtered={filtered}
+          onClear={() => set({ search: '', type: '', status: '', vendor_id: '', date_from: '', date_to: '' })}
+          onPage={(page) => set({ page })}
+        />
+      </section>
+      <div className="note" style={{ marginTop: 16, maxWidth: 820 }}><Icon name="info" /><span>Customer payments are taken through Stripe; vendor payouts are not automated. A vendor payout can only be marked as paid after the transfer has been completed outside Fiesta, together with its transfer reference.</span></div>
+      {open && <OrderDrawer id={open.checkout_id} reference={open.reference} onClose={() => setOpen(null)} />}
+      {payout && <PayoutModal tx={payout} onClose={() => setPayout(null)} onDone={() => { setPayout(null); list.reload() }} />}
+    </>
+  )
+}

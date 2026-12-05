@@ -1,0 +1,53 @@
+/* Login / Register / Forgot / Reset (redesign 2026-12-04). fx- tokens only. Prefix: fx-auth */
+
+.fx-auth {
+  display: grid; place-items: center; min-height: calc(100svh - var(--fx-header-h));
+  padding: clamp(28px, 5vh, 64px) var(--fx-gutter); background: var(--fx-bg); font-family: var(--fx-font-body); color: var(--fx-ink);
+}
+.fx-auth__panel {
+  width: min(100%, 480px); display: grid; gap: clamp(18px, 2.4vh, 24px);
+  padding: clamp(28px, 4vw, 48px); border-radius: var(--fx-radius-lg);
+  background: var(--fx-surface); border: 1px solid var(--fx-line); box-shadow: var(--fx-shadow);
+}
+/* The Fiesta wordmark: the site's own logo component, unchanged. */
+.fx-auth__brand { display: flex; justify-content: center; }
+.fx-auth__brand .fx-logo { height: clamp(56px, 3rem + 1.4vw, 72px); }
+
+.fx-auth__head { display: grid; gap: 8px; text-align: center; }
+.fx-auth__head .fx-title { font-size: var(--fx-fs-page); }
+.fx-auth__head p { margin: 0; font-size: var(--fx-fs-body); line-height: var(--fx-lh-body); color: var(--fx-ink-soft); }
+
+.fx-auth__form { display: grid; gap: 18px; }
+.fx-auth__form .fx-btn--block { margin-top: 6px; }
+
+.fx-auth__password { position: relative; }
+.fx-auth__password .fx-input { padding-inline-end: 52px; }
+.fx-auth__eye {
+  position: absolute; top: 50%; inset-inline-end: 6px; transform: translateY(-50%);
+  display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--fx-radius-pill);
+  background: transparent; color: var(--fx-ink-soft); cursor: pointer; transition: background var(--fx-fast) var(--fx-ease), color var(--fx-fast) var(--fx-ease);
+}
+.fx-auth__eye:hover { background: var(--fx-surface-blush); color: var(--fx-ink); }
+.fx-auth__eye:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 1px; }
+
+.fx-auth__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.fx-auth__check { display: inline-flex; align-items: center; gap: 10px; font-size: var(--fx-text-sm); color: var(--fx-ink-soft); cursor: pointer; }
+.fx-auth__check input { width: 18px; height: 18px; margin: 0; accent-color: var(--fx-primary-ink); cursor: pointer; }
+.fx-auth__link { font-size: var(--fx-text-sm); font-weight: 600; color: var(--fx-primary-ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.fx-auth__link:hover { color: var(--fx-ink); }
+.fx-auth__link:focus-visible, .fx-auth__switch a:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 3px; border-radius: 4px; }
+
+.fx-auth__error { margin: 0; padding: 12px 14px; border-radius: var(--fx-radius-sm); background: var(--fx-danger-bg); color: var(--fx-danger); font-size: var(--fx-text-sm); font-weight: 600; line-height: var(--fx-lh-body); }
+.fx-auth__notice { margin: 0; padding: 14px 16px; border-radius: var(--fx-radius-sm); background: var(--fx-surface-blush); color: var(--fx-ink); font-size: var(--fx-fs-body); line-height: var(--fx-lh-body); text-align: center; }
+
+.fx-auth__switch { margin: 0; padding-top: 18px; border-top: 1px solid var(--fx-line); text-align: center; font-size: var(--fx-fs-body); color: var(--fx-ink-soft); }
+.fx-auth__switch a { font-weight: 700; color: var(--fx-ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.fx-auth__switch a:hover { color: var(--fx-primary-ink); }
+
+/* The footer follows right after the sign-in area. */
+.fx-auth + .site-footer { margin-top: 0; }
+
+@media (max-width: 560px) {
+  .fx-auth { place-items: start center; }
+  .fx-auth__panel { padding: 24px 20px; box-shadow: none; }
+}

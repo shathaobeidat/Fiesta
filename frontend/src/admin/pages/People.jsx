@@ -1,0 +1,311 @@
+import { useState } from 'react'
+import { api } from '../../lib/api.js'
+import { useApi } from '../../lib/useApi.js'
+import {
+  DateRangeField, Drawer, ErrorState, Icon, ListTable, Money, SearchField, SelectField, Stage,
+  chips, errorMessage, fmt, useAdmin, useConfirm, useFilters, useList, useToast,
+} from '../ui.jsx'
+import { OrderDrawer } from './Money.jsx'
+
+/* Customers and Vendors — same tables, drawers and confirmations as the previous admin. */
+
+export function Customers() {
+  const toast = useToast()
+  const [confirm, confirmEl] = useConfirm()
+  const [f, set] = useFilters()
+  const list = useList('/customers', f)
+  const [openId, setOpenId] = useState(null)
+  const filtered = ['search', 'status', 'date_from', 'date_to'].some((k) => f[k])
+
+  const toggleStatus = (c, after) => {
+    const disabling = c.is_active
+    confirm({
+      title: disabling ? `Disable ${c.name}?` : `Activate ${c.name}?`,
+      text: disabling ? 'They will no longer be able to sign in or place orders. Their order history and reviews are kept.' : 'They will be able to sign in and place orders again.',
+      confirmLabel: disabling ? 'Disable account' : 'Activate account',
+      tone: disabling ? 'danger' : 'success',
+      buttonClass: disabling ? 'btn-danger' : 'btn-success',
+      action: async () => {
+        const res = await api.patch(`/admin/customers/${c.id}/status`, { is_active: !disabling })
+        toast(res.data.message)
+        list.reload()
+        after?.()
+      },
+    })
+  }
+
+  return (
+    <>
+      <section className="panel">
+        <form className="toolbar" role="search" aria-label="Filter customers" onSubmit={(e) => e.preventDefault()}>
+          <SearchField id="f-search" label="Search customers" placeholder="Search by name, email or phone" value={f.search} onChange={(search) => set({ search })} />
+          <SelectField id="f-status" label="Account status" value={f.status} onChange={(status) => set({ status })} options={[['', 'All statuses'], ['active', 'Active'], ['disabled', 'Disabled']]} />
+          <DateRangeField id="f" label="Registration date" fromTitle="Registered from" toTitle="Registered to" from={f.date_from} to={f.date_to} onChange={set} />
+        </form>
+        <ListTable
+          list={list}
+          caption="Customers"
+          columns={7}
+          head={<tr><th scope="col">Name</th><th scope="col" className="hide-sm">Email</th><th scope="col" className="hide-sm">Phone</th><th scope="col" className="hide-sm">Registered</th><th scope="col" className="num hide-sm">Bookings</th><th scope="col">Status</th><th scope="col" className="actions"><span className="sr-only">Actions</span></th></tr>}
+          rowClass={(c) => (c.is_active ? '' : 'is-muted')}
+          renderRow={(c) => (
+            <>
+              <td>
+                <div className="cell-person">
+                  <span className="avatar" aria-hidden="true">{fmt.initials(c.name)}</span>
+                  <div style={{ minWidth: 0 }}><div className="cell-main">{c.name}</div><div className="cell-sub show-sm">{c.email}</div></div>
+                </div>
+              </td>
+              <td className="hide-sm">{c.email}</td>
+              <td className="hide-sm tabular">{c.phone || '—'}</td>
+              <td className="hide-sm nowrap">{fmt.date(c.registered_at)}</td>
+              <td className="num hide-sm">{fmt.integer(c.checkouts_count)}</td>
+              <td>{chips.account(c.is_active)}</td>
+              <td className="actions">
+                <button className={`btn btn-sm ${c.is_active ? 'btn-ghost' : 'btn-secondary'}`} type="button" onClick={() => toggleStatus(c)}>
+                  {c.is_active ? 'Disable' : 'Activate'}<span className="sr-only"> {c.name}</span>
+                </button>
+              </td>
+            </>
+          )}
+          onRowClick={(c) => setOpenId(c.id)}
+          empty={{ title: 'No customers yet', text: 'Customer accounts appear here once people sign up on Fiesta.' }}
+          noResults={{ title: 'No customers match', text: 'Try a different name, email or phone, or clear the filters.' }}
+          filtered={filtered}
+          onClear={() => set({ search: '', status: '', date_from: '', date_to: '' })}
+          onPage={(page) => set({ page })}
+        />
+      </section>
+      {openId && <CustomerDrawer id={openId} onClose={() => setOpenId(null)} onToggle={toggleStatus} />}
+      {confirmEl}
+    </>
+  )
+}
+
+function CustomerDrawer({ id, onClose, onToggle }) {
+  const res = useApi(`/admin/customers/${id}`)
+  const [order, setOrder] = useState(null)
+  const d = res.data
+  const c = d?.data
+  return (
+    <>
+      <Drawer
+        onClose={onClose}
+        eyebrow="Customer"
+        title={c?.name ?? 'Loading…'}
+        chipsEl={c && chips.account(c.is_active)}
+        foot={c && (
+          <button className={`btn ${c.is_active ? 'btn-danger' : 'btn-success'}`} type="button" onClick={() => onToggle(c, res.reload)}>
+            <Icon name={c.is_active ? 'ban' : 'check'} /> {c.is_active ? 'Disable account' : 'Activate account'}
+          </button>
+        )}
+      >
+        {res.error ? <ErrorState message={errorMessage(res.error)} onRetry={res.reload} /> : c && (
+          <>
+            <div className="stat-row">
+              <div><span>Bookings</span><strong>{fmt.integer(d.summary.total_checkouts)}</strong></div>
+              <div><span>Paid</span><strong>{fmt.integer(d.summary.paid_checkouts)}</strong></div>
+              <div><span>Total paid</span><strong>{fmt.moneyText(d.summary.total_paid)}</strong></div>
+              <div><span>Reviews</span><strong>{fmt.integer(d.summary.reviews_count)}</strong></div>
+            </div>
+            <section className="detail-section" style={{ marginTop: 24 }}>
+              <h3>Profile</h3>
+              <dl className="dl">
+                <dt>Email</dt><dd>{c.email}</dd>
+                <dt>Phone</dt><dd>{c.phone || '—'}</dd>
+                <dt>Registered</dt><dd>{fmt.date(c.registered_at)}</dd>
+                <dt>Last order</dt><dd>{d.summary.last_order_at ? fmt.date(d.summary.last_order_at) : 'No orders yet'}</dd>
+                <dt>Role</dt><dd>Customer <span className="muted">· roles cannot be changed here</span></dd>
+              </dl>
+            </section>
+            <section className="detail-section">
+              <h3>Recent orders</h3>
+              {d.recent_orders.length ? (
+                <div className="suborder">
+                  {d.recent_orders.map((o) => (
+                    <button type="button" className="line-item" key={o.id} onClick={() => setOrder(o)} style={{ width: '100%', background: 'none', border: 0, borderBottom: '1px solid var(--line)', textAlign: 'left', cursor: 'pointer', font: 'inherit' }}>
+                      <div><div className="title ref">{o.reference}</div><div className="meta"><span>{fmt.date(o.created_at)}</span>{chips.payment(o.payment_status)}</div></div>
+                      <div className="right"><Money value={o.total_amount} /><div style={{ marginTop: 4 }}>{o.fulfillment_status && <Stage status={o.fulfillment_status} />}</div></div>
+                    </button>
+                  ))}
+                </div>
+              ) : <p className="muted">This customer has not placed any orders.</p>}
+            </section>
+          </>
+        )}
+      </Drawer>
+      {order && <OrderDrawer id={order.id} reference={order.reference} onClose={() => setOrder(null)} />}
+    </>
+  )
+}
+
+function VendorLogo({ v, size = '' }) {
+  const [broken, setBroken] = useState(false)
+  const url = /^https?:\/\//i.test(v.business_logo_url || '') ? v.business_logo_url : null
+  return (
+    <span className={`vendor-logo ${size}`} aria-hidden="true">
+      {fmt.initials(v.business_name || v.account_holder)}
+      {url && !broken && <img src={url} alt="" loading="lazy" onError={() => setBroken(true)} />}
+    </span>
+  )
+}
+
+export function Vendors() {
+  const toast = useToast()
+  const { refresh } = useAdmin()
+  const [confirm, confirmEl] = useConfirm()
+  const [f, set] = useFilters()
+  const tab = f.tab === 'vendors' || ['approved', 'rejected'].includes(f.approval) ? 'vendors' : 'applications'
+  const query = tab === 'applications'
+    ? { search: f.search, approval: 'pending', page: f.page }
+    : { search: f.search, approval: f.approval || 'approved', status: f.status, page: f.page }
+  const list = useList('/vendors', query)
+  const pending = useList('/vendors', { approval: 'pending' }, { perPage: 5 })
+  const count = pending.response ? pending.meta.total : '·'
+  const [openId, setOpenId] = useState(null)
+  const filtered = Boolean(f.search || (tab === 'vendors' && f.status))
+
+  const select = (name) => set(name === 'vendors' ? { tab: 'vendors', approval: f.approval || 'approved' } : { tab: '', approval: '', status: '' })
+
+  const ACTIONS = {
+    approve: (v) => ({ title: `Approve ${v.business_name || v.account_holder}?`, text: 'The vendor will be able to publish services and receive orders on Fiesta.', confirmLabel: 'Approve vendor', tone: 'success', buttonClass: 'btn-success', request: () => api.patch(`/admin/vendors/${v.id}/approval`, { approval_status: 'approved' }) }),
+    reject: (v) => ({ title: `Reject ${v.business_name || v.account_holder}?`, text: 'The application will move to Rejected applications. You can still approve it later if needed.', confirmLabel: 'Reject application', tone: 'danger', buttonClass: 'btn-danger', request: () => api.patch(`/admin/vendors/${v.id}/approval`, { approval_status: 'rejected' }) }),
+    disable: (v) => ({ title: `Disable ${v.business_name || v.account_holder}?`, text: 'The vendor will not be able to sign in or receive new orders. Existing orders, earnings and reviews are kept.', confirmLabel: 'Disable vendor', tone: 'danger', buttonClass: 'btn-danger', request: () => api.patch(`/admin/vendors/${v.id}/status`, { is_active: false }) }),
+    reactivate: (v) => ({ title: `Reactivate ${v.business_name || v.account_holder}?`, text: 'The vendor will be able to sign in and receive orders again.', confirmLabel: 'Reactivate vendor', tone: 'success', buttonClass: 'btn-success', request: () => api.patch(`/admin/vendors/${v.id}/status`, { is_active: true }) }),
+  }
+  const run = (name, v, after) => {
+    const cfg = ACTIONS[name](v)
+    confirm({
+      ...cfg,
+      action: async () => {
+        const res = await cfg.request()
+        toast(res.data.message)
+        if (name === 'approve' || name === 'reject') { pending.reload(); refresh() }
+        list.reload()
+        after?.()
+      },
+    })
+  }
+  const actionButtons = (v, small = true, after) => {
+    const sm = small ? 'btn-sm' : ''
+    const label = (text) => <>{text}<span className="sr-only"> {v.business_name || v.account_holder}</span></>
+    if (v.approval_status === 'pending') {
+      return (
+        <>
+          <button className={`btn ${sm} btn-ghost`} type="button" onClick={() => run('reject', v, after)}>{label('Reject')}</button>
+          <button className={`btn ${sm} btn-success`} type="button" onClick={() => run('approve', v, after)}>{label('Approve')}</button>
+        </>
+      )
+    }
+    if (v.approval_status === 'rejected') return <button className={`btn ${sm} btn-secondary`} type="button" onClick={() => run('approve', v, after)}>{label('Approve instead')}</button>
+    return v.is_active
+      ? <button className={`btn ${sm} btn-ghost`} type="button" onClick={() => run('disable', v, after)}>{label('Disable')}</button>
+      : <button className={`btn ${sm} btn-secondary`} type="button" onClick={() => run('reactivate', v, after)}>{label('Reactivate')}</button>
+  }
+
+  return (
+    <>
+      <div className="tabs" role="tablist" aria-label="Vendor lists" onKeyDown={(e) => { if (['ArrowLeft', 'ArrowRight'].includes(e.key)) select(tab === 'applications' ? 'vendors' : 'applications') }}>
+        <button className="tab" role="tab" aria-selected={tab === 'applications'} tabIndex={tab === 'applications' ? 0 : -1} onClick={() => select('applications')}>
+          Applications <span className="tab-count">{count}</span>
+        </button>
+        <button className="tab" role="tab" aria-selected={tab === 'vendors'} tabIndex={tab === 'vendors' ? 0 : -1} onClick={() => select('vendors')}>Vendors</button>
+      </div>
+      <section className="panel" role="tabpanel">
+        <form className="toolbar" role="search" aria-label="Filter vendors" onSubmit={(e) => e.preventDefault()}>
+          <SearchField id="f-search" label="Search vendors" placeholder="Search business, owner, email or city" value={f.search} onChange={(search) => set({ search })} />
+          {tab === 'vendors' && (
+            <>
+              <SelectField id="f-approval" label="Approval status" value={f.approval || 'approved'} onChange={(approval) => set({ approval })} options={[['approved', 'Approved vendors'], ['rejected', 'Rejected applications']]} />
+              <SelectField id="f-status" label="Account status" value={f.status} onChange={(status) => set({ status })} options={[['', 'Any account status'], ['active', 'Active'], ['disabled', 'Disabled']]} />
+            </>
+          )}
+        </form>
+        <ListTable
+          list={list}
+          caption="Vendors"
+          columns={7}
+          head={<tr><th scope="col">Business</th><th scope="col" className="hide-sm">Account holder</th><th scope="col" className="hide-sm">City</th><th scope="col" className="hide-sm">Applied</th><th scope="col">Approval</th><th scope="col" className="hide-sm">Account</th><th scope="col" className="actions"><span className="sr-only">Actions</span></th></tr>}
+          rowClass={(v) => (v.is_active ? '' : 'is-muted')}
+          renderRow={(v) => (
+            <>
+              <td>
+                <div className="cell-person">
+                  <VendorLogo v={v} size="sm" />
+                  <div style={{ minWidth: 0 }}><div className="cell-main">{v.business_name || 'Unnamed business'}</div><div className="cell-sub">{v.email}</div></div>
+                </div>
+              </td>
+              <td className="hide-sm">{v.account_holder}</td>
+              <td className="hide-sm">{v.business_city || '—'}</td>
+              <td className="hide-sm nowrap">{fmt.date(v.applied_at)}</td>
+              <td>{chips.approval(v.approval_status)}</td>
+              <td className="hide-sm">{chips.account(v.is_active)}</td>
+              <td className="actions"><div style={{ display: 'inline-flex', gap: 6 }}>{actionButtons(v)}</div></td>
+            </>
+          )}
+          onRowClick={(v) => setOpenId(v.id)}
+          empty={{ title: 'Nothing here yet', text: 'No vendor accounts in this list.' }}
+          noResults={{ title: 'No vendors match', text: 'Try another search term or adjust the filters.' }}
+          filtered={filtered}
+          onClear={() => set({ search: '', status: '' })}
+          onPage={(page) => set({ page })}
+        />
+      </section>
+      {openId && <VendorDrawer id={openId} onClose={() => setOpenId(null)} actionButtons={actionButtons} />}
+      {confirmEl}
+    </>
+  )
+}
+
+function VendorDrawer({ id, onClose, actionButtons }) {
+  const res = useApi(`/admin/vendors/${id}`)
+  const v = res.data?.data
+  const summary = res.data?.summary
+  return (
+    <Drawer
+      onClose={onClose}
+      eyebrow={v?.approval_status === 'pending' ? 'Vendor application' : 'Vendor'}
+      title={v ? v.business_name || v.account_holder : 'Loading…'}
+      chipsEl={v && <>{chips.approval(v.approval_status)} {chips.account(v.is_active)}</>}
+      foot={v && actionButtons(v, false, res.reload)}
+    >
+      {res.error ? <ErrorState message={errorMessage(res.error)} onRetry={res.reload} /> : v && (
+        <>
+          <div className="vendor-hero">
+            <VendorLogo v={v} />
+            <div>
+              <div className="cell-main" style={{ fontSize: 15 }}>{v.business_name || 'Unnamed business'}</div>
+              <div className="cell-sub">{[v.business_city, `Applied ${fmt.date(v.applied_at)}`].filter(Boolean).join(' · ')}</div>
+            </div>
+          </div>
+          {v.approval_status === 'approved' && (
+            <div className="stat-row" style={{ marginTop: 20 }}>
+              <div><span>Active services</span><strong>{fmt.integer(summary.active_services)}</strong></div>
+              <div><span>Bookings</span><strong>{fmt.integer(summary.suborders)}</strong></div>
+              <div><span>Completed</span><strong>{fmt.integer(summary.completed_suborders)}</strong></div>
+              <div><span>Earnings</span><strong>{fmt.moneyText(summary.earnings_total)}</strong></div>
+            </div>
+          )}
+          <section className="detail-section" style={{ marginTop: 24 }}>
+            <h3>Business profile</h3>
+            <dl className="dl">
+              <dt>Business name</dt><dd>{v.business_name || '—'}</dd>
+              <dt>City</dt><dd>{v.business_city || '—'}</dd>
+              <dt>Address</dt><dd>{v.business_address || '—'}</dd>
+            </dl>
+            <p className="prose" style={{ marginTop: 14 }}>{v.business_description || 'No description provided.'}</p>
+          </section>
+          <section className="detail-section">
+            <h3>Account holder</h3>
+            <dl className="dl">
+              <dt>Name</dt><dd>{v.account_holder}</dd>
+              <dt>Email</dt><dd>{v.email}</dd>
+              <dt>Phone</dt><dd>{v.phone || '—'}</dd>
+              <dt>Account</dt><dd>{v.is_active ? 'Active' : 'Disabled'}</dd>
+            </dl>
+          </section>
+        </>
+      )}
+    </Drawer>
+  )
+}

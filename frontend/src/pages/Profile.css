@@ -1,0 +1,7 @@
+.profile { padding-top: var(--s2); display: grid; grid-template-columns: 1fr 1fr; gap: var(--s6); align-items: start; }
+.profile-card { border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--s6); display: grid; gap: var(--s4); }
+.profile-card h2 { font-size: var(--fx-fs-section); }
+.profile-card .btn { justify-self: start; }
+.profile .input:disabled { background: #FBF8F5; color: var(--ink-soft); }
+.small { font-size: var(--fx-fs-small); }
+@media (max-width: 860px) { .profile { grid-template-columns: 1fr; } .profile-card { padding: var(--s5); } }

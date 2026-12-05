@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#FFFDF9"/><stop offset=".55" stop-color="#FBF3E8"/><stop offset="1" stop-color="#F5EBDD"/>
+      </linearGradient>
+      <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#E9D9C4"/><stop offset="1" stop-color="#EFE1CE"/>
+      </linearGradient>
+      <radialGradient id="glow" cx="800" cy="430" r="520" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#FFFFFF" stop-opacity=".95"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="1600" height="900" fill="url(#sky)"/>
+    <rect y="430" width="1600" height="470" fill="url(#floor)"/>
+    <line x1="800" y1="430" x2="-1600" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="-1400" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="-1200" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="-1000" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="-800" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="-600" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="-400" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="-200" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="0" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="200" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="400" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="600" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="800" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="1000" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="1200" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="1400" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="1600" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="1800" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="2000" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="2200" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="2400" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="2600" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="2800" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="3000" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/><line x1="800" y1="430" x2="3200" y2="900" stroke="#3B2A22" stroke-opacity=".06" stroke-width="2"/>
+    <rect width="1600" height="900" fill="url(#glow)"/>
+  </svg>

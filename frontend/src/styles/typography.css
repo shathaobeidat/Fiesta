@@ -1,0 +1,100 @@
+/*
+ * FIESTA typography system (2026-12-05) — "Elegant & Feminine", inspired by Aesop's restraint.
+ * The ONLY place where font families, sizes, weights and line heights are defined.
+ * Everything else uses these variables (directly or through the --fx-text-* / --fx-title-* aliases).
+ *
+ *   English  headings: Cormorant Garamond   ·  body, navigation, buttons, forms: Manrope
+ *   Arabic   headings: Noto Naskh Arabic     ·  body, navigation, buttons, forms: Noto Sans Arabic
+ *
+ * The language switch sets <html lang="ar" dir="rtl">, which swaps the families and gives Arabic
+ * its own, roomier line heights. Sizes are the approved desktop sizes; headings ease down a little
+ * on phones so they never crowd the layout.
+ */
+:root {
+  /* Families */
+  --fx-font-display: 'Cormorant Garamond', 'Noto Naskh Arabic', Georgia, 'Times New Roman', serif;
+  --fx-font-body: 'Manrope', 'Noto Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Sizes (desktop = approved values) */
+  --fx-fs-page: clamp(30px, 1.55rem + 1.1vw, 38px);     /* main page headings: 38px */
+  --fx-fs-section: clamp(24px, 1.3rem + 0.55vw, 28px);  /* section headings: 28px */
+  --fx-fs-card: clamp(19px, 1.1rem + 0.25vw, 21px);     /* card headings: 21px */
+  --fx-fs-display: clamp(38px, 1.6rem + 2.6vw, 64px);   /* hero-style landing headings only (e.g. AI Planner) */
+  --fx-fs-lead: clamp(17px, 1rem + 0.25vw, 19px);       /* the one intro paragraph under such a heading */
+  --fx-fs-body: 17px;                                   /* body text */
+  --fx-fs-nav: 16px;                                    /* navigation links */
+  --fx-fs-button: 16px;                                 /* buttons */
+  --fx-fs-label: 15px;                                  /* form labels */
+  --fx-fs-small: 14px;                                  /* secondary text: never smaller */
+
+  /* Weights */
+  --fx-fw-heading: 600;
+  --fx-fw-body: 400;
+  --fx-fw-medium: 500;
+  --fx-fw-strong: 600;
+  --fx-fw-bold: 700;
+
+  /* Line heights */
+  --fx-lh-heading: 1.15;
+  --fx-lh-card: 1.25;
+  --fx-lh-body: 1.65;
+  --fx-lh-tight: 1.35;          /* single-line UI: buttons, chips, labels */
+
+  /* Letter spacing (Latin only; Arabic letters must never be spaced) */
+  --fx-ls-heading: -0.005em;
+  --fx-ls-caps: 0.14em;
+
+  /* Aliases used across the existing components, now driven by the system above */
+  --fx-text-xs: var(--fx-fs-small);
+  --fx-text-sm: var(--fx-fs-label);
+  --fx-text-md: var(--fx-fs-body);
+  --fx-text-lg: var(--fx-fs-body);
+  --fx-title-sm: var(--fx-fs-card);
+  --fx-title-md: var(--fx-fs-section);
+  --fx-title-lg: var(--fx-fs-page);
+
+  /* Older token layer (tokens.css / base.css / components.css) follows the same families */
+  --font-display: var(--fx-font-display);
+  --font-body: var(--fx-font-body);
+}
+
+:root[lang='ar'] {
+  --fx-font-display: 'Noto Naskh Arabic', 'Cormorant Garamond', Georgia, serif;
+  --fx-font-body: 'Noto Sans Arabic', 'Manrope', system-ui, 'Segoe UI', sans-serif;
+  /* Arabic script needs more vertical room: taller ascenders, descenders and diacritics. */
+  --fx-lh-heading: 1.45;
+  --fx-lh-card: 1.5;
+  --fx-lh-body: 1.85;
+  --fx-lh-tight: 1.55;
+  --fx-ls-heading: 0;
+  --fx-ls-caps: 0;
+  /* Naskh looks heavier than Cormorant at the same weight; keep it graceful. */
+  --fx-fw-heading: 600;
+  --font-display: var(--fx-font-display);
+  --font-body: var(--fx-font-body);
+}
+
+/* ---------- Base elements ---------- */
+html { font-family: var(--fx-font-body); }
+body {
+  font-family: var(--fx-font-body);
+  font-size: var(--fx-fs-body);
+  font-weight: var(--fx-fw-body);
+  line-height: var(--fx-lh-body);
+  font-kerning: normal;
+  font-optical-sizing: auto;
+}
+h1, h2, h3, h4 {
+  font-family: var(--fx-font-display);
+  font-weight: var(--fx-fw-heading);
+  line-height: var(--fx-lh-heading);
+  letter-spacing: var(--fx-ls-heading);
+}
+h1 { font-size: var(--fx-fs-page); }
+h2 { font-size: var(--fx-fs-section); }
+h3 { font-size: var(--fx-fs-card); line-height: var(--fx-lh-card); }
+h4 { font-size: var(--fx-fs-body); line-height: var(--fx-lh-card); }
+small { font-size: var(--fx-fs-small); }
+button, input, select, textarea { font-family: inherit; }
+/* Arabic letters are joined: tracking would break the words. */
+:root[lang='ar'] * { letter-spacing: 0 !important; }

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Profile · Fiesta Admin</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c8402a'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&family=Bricolage+Grotesque:opsz,wght@12..96,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin-assets/css/admin.css">
+</head>
+<body data-page="settings" data-title="Profile" data-subtitle="Your account details and password">
+  <a class="skip-link" href="#content">Skip to content</a>
+  <div class="boot"><div class="spinner" role="status" aria-label="Loading"></div></div>
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+      <header class="topbar" id="topbar"></header>
+      <main class="content" id="content" tabindex="-1">
+
+        <div class="settings-layout">
+          <div class="settings-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
+            <button role="tab" id="tab-profile" aria-controls="section-profile" aria-selected="true" data-section="profile">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Admin profile
+            </button>
+            <button role="tab" id="tab-security" aria-controls="section-security" aria-selected="false" data-section="security" tabindex="-1">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="1.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>Password
+            </button>
+          </div>
+
+          <div>
+            <!-- Profile -->
+            <section class="panel settings-card" id="section-profile" role="tabpanel" aria-labelledby="tab-profile">
+              <div class="panel-head"><div><h2>Admin profile</h2><p>Your name and contact details as shown to other admins.</p></div></div>
+              <div class="panel-body">
+                <form id="profile-form" novalidate>
+                  <div class="field-row">
+                    <div class="field">
+                      <label class="label" for="p-name">Full name</label>
+                      <input class="input" id="p-name" name="name" autocomplete="name" maxlength="255" required>
+                    </div>
+                    <div class="field">
+                      <label class="label" for="p-phone">Phone <span class="optional">(optional)</span></label>
+                      <input class="input" id="p-phone" name="phone" type="tel" autocomplete="tel" maxlength="30">
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label class="label" for="p-email">Email address</label>
+                    <input class="input" id="p-email" name="email" type="email" autocomplete="email" maxlength="255" required>
+                    <span class="hint">You sign in with this email.</span>
+                  </div>
+                  <div class="field">
+                    <span class="label">Role</span>
+                    <div><span class="chip chip-accent chip-plain">Administrator</span> <span class="hint">Roles cannot be changed from your profile.</span></div>
+                  </div>
+                  <div class="form-actions">
+                    <button class="btn btn-secondary" type="reset">Discard changes</button>
+                    <button class="btn btn-dark" type="submit">Save profile</button>
+                  </div>
+                </form>
+              </div>
+            </section>
+
+            <!-- Password -->
+            <section class="panel settings-card" id="section-security" role="tabpanel" aria-labelledby="tab-security" hidden>
+              <div class="panel-head"><div><h2>Change password</h2><p>Changing your password signs out your other browser sessions.</p></div></div>
+              <div class="panel-body">
+                <form id="password-form" novalidate>
+                  <div class="field">
+                    <label class="label" for="s-current">Current password</label>
+                    <input class="input" id="s-current" name="current_password" type="password" autocomplete="current-password" required>
+                  </div>
+                  <div class="field-row">
+                    <div class="field">
+                      <label class="label" for="s-new">New password</label>
+                      <input class="input" id="s-new" name="password" type="password" autocomplete="new-password" required aria-describedby="pw-rules">
+                      <div class="password-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                    </div>
+                    <div class="field">
+                      <label class="label" for="s-confirm">Confirm new password</label>
+                      <input class="input" id="s-confirm" name="password_confirmation" type="password" autocomplete="new-password" required>
+                    </div>
+                  </div>
+                  <p class="hint" id="pw-rules" style="margin-top:10px">At least 8 characters, with upper and lower case letters and a number.</p>
+                  <div class="form-actions">
+                    <button class="btn btn-dark" type="submit">Update password</button>
+                  </div>
+                </form>
+              </div>
+            </section>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <script type="module" src="/admin-assets/js/pages/settings.js"></script>
+</body>
+</html>

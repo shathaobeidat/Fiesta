@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" aria-hidden="true"><line x1="170" y1="390" x2="170" y2="900" stroke="#3B2A22" stroke-opacity=".55" stroke-width="7"/>
+    <line x1="170" y1="896" x2="120" y2="900" stroke="#3B2A22" stroke-opacity=".55" stroke-width="7"/>
+    <line x1="170" y1="896" x2="220" y2="900" stroke="#3B2A22" stroke-opacity=".55" stroke-width="7"/>
+    <path d="M90 330 L230 300 L230 480 L90 450 Z" fill="#3B2A22" opacity=".75"/>
+    <path d="M230 300 L260 318 L260 462 L230 480 Z" fill="#FFFDF9"/>
+    <ellipse cx="310" cy="390" rx="90" ry="110" fill="#F6DFA6" opacity=".25"/><line x1="1400" y1="560" x2="1330" y2="900" stroke="#3B2A22" stroke-opacity=".6" stroke-width="8" stroke-linecap="round"/>
+    <line x1="1400" y1="560" x2="1470" y2="900" stroke="#3B2A22" stroke-opacity=".6" stroke-width="8" stroke-linecap="round"/>
+    <line x1="1400" y1="560" x2="1400" y2="900" stroke="#3B2A22" stroke-opacity=".6" stroke-width="8" stroke-linecap="round"/><rect x="1323" y="476" width="154" height="94.60000000000001" rx="15.400000000000002" fill="#3B2A22" opacity=".85"/>
+    <rect x="1356" y="456.2" width="55.00000000000001" height="24.200000000000003" rx="6.6000000000000005" fill="#3B2A22" opacity=".85"/>
+    <circle cx="1400" cy="523.3" r="35.2" fill="#A3BF9D"/>
+    <circle cx="1400" cy="523.3" r="22" fill="#3B2A22" opacity=".85"/>
+    <circle cx="1392.3" cy="515.6" r="6.6000000000000005" fill="#FFFFFF" opacity=".7"/>
+    <circle cx="1455" cy="493.6" r="6.6000000000000005" fill="#EFC6CE"/></svg>

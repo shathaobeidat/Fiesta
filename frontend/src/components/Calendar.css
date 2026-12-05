@@ -1,0 +1,15 @@
+.calendar { border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--s3); background: var(--ivory); transition: opacity 0.2s; }
+.calendar.is-loading { opacity: 0.6; }
+.calendar__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s2); }
+.calendar__head strong { font-family: var(--font-display); font-size: var(--fx-fs-card); font-weight: 500; }
+.calendar__head .icon-btn:disabled { opacity: 0.3; cursor: default; }
+.calendar__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.calendar__dow { font-size: var(--fx-fs-small); color: var(--ink-faint); padding-block: 6px; font-weight: 600; }
+.calendar__day {
+  aspect-ratio: 1; border-radius: 50%; border: 0; background: none; font-size: var(--fx-fs-small); cursor: pointer;
+  color: var(--ink-faint); text-decoration: line-through; text-decoration-color: rgba(59, 42, 34, 0.25);
+}
+.calendar__day:disabled { cursor: not-allowed; }
+.calendar__day.is-open { color: var(--ink); text-decoration: none; font-weight: 600; background: rgba(201, 217, 197, 0.35); }
+.calendar__day.is-open:hover { background: var(--sage); }
+.calendar__day.is-selected { background: var(--ink) !important; color: var(--ivory); }

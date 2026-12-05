@@ -1,0 +1,214 @@
+/* Immersive Hero — design-system tokens only (fx-). */
+
+.fx-hero { position: relative; height: 620svh; background: var(--fx-bg); font-family: var(--fx-font-body); }
+.fx-hero__stage {
+  position: sticky; top: var(--fx-header-h); height: calc(100svh - var(--fx-header-h));
+  overflow: hidden; overflow: clip; isolation: isolate; background: var(--fx-bg); /* clip: focus or scrollIntoView can never shift the scene */
+}
+
+/* ---------- Corridor ---------- */
+.fx-hero__corridor {
+  position: absolute; inset: 0; transform-origin: 50% 40%; will-change: transform, opacity;
+  /* Extends the sky and the floor beyond the drawing on very tall or very wide screens (horizon ≈ vanishing point). */
+  background: linear-gradient(#FFFDF9 0%, #FBF3E8 32%, #F7EEE2 49%, #E9D9C4 49%, #EFE1CE 100%);
+}
+.fx-hero__frame {
+  --k: 1;
+  position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px;
+  transform: translate(-50%, -50%) scale(var(--k));
+}
+.fx-hero__bg { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; }
+.fx-hero__layer {
+  position: absolute; inset: 0; transform-origin: 800px 430px; /* the vanishing point */
+  will-change: transform, opacity; visibility: hidden; pointer-events: none;
+}
+.fx-hero__layer img { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; }
+
+/* Sign text on each gate (drawn in HTML so it uses the site font and both languages). */
+.fx-hero__sign {
+  position: absolute; left: 560px; top: 140px; width: 480px; height: 96px;
+  display: grid; place-items: center; padding: 0 20px; text-align: center;
+  font: 600 44px/1 var(--fx-font-display); color: var(--fx-ink); white-space: nowrap;
+}
+
+/* ---------- Market street (final scene, display only) ---------- */
+/* Sits under the "All in One Place." headline and uses the screen width; it never takes clicks. */
+.fx-hero__street-wrap {
+  --street-top: clamp(150px, 22%, 230px); /* below the headline and the Fiesta logo */
+  --street-gutter: clamp(12px, 2vw, 32px);
+  position: absolute; inset: var(--street-top) 0 0; display: flex; align-items: center; justify-content: center;
+  padding-bottom: clamp(8px, 2vh, 24px); overflow: hidden; overflow: clip; pointer-events: none; user-select: none;
+}
+.fx-hero__street {
+  flex: none; opacity: 0; transform-origin: 50% 100%; will-change: transform, opacity;
+  /* As wide as the screen allows, but never taller than the space under the headline (frame is 1600×600). */
+  width: min(calc(100vw - 2 * var(--street-gutter)), 1600px, calc((100svh - var(--fx-header-h) - var(--street-top) - 24px) * 2.667));
+}
+.fx-hero__street-art svg { display: block; width: 100%; height: auto; }
+/* The street is drawn left to right; in Arabic the shop order is reversed in the drawing itself. */
+.fx-hero__street-wrap { direction: ltr; }
+
+/* ---------- Clickable shops (links laid over the drawing) ---------- */
+.fx-street { position: relative; }
+.fx-street__art { transition: transform var(--fx-base) var(--fx-ease); }
+.fx-street__art.is-hover { transform: translateY(-8px); }
+.fx-street__links { position: absolute; inset: 0; }
+/* Covers the shop from its roof decoration down to the pavement. */
+.fx-street__shop { position: absolute; top: 14%; bottom: 7%; pointer-events: auto; }
+.fx-street__hit {
+  position: absolute; inset: 0; display: block; padding: 0; border: 0; border-radius: var(--fx-radius);
+  background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.fx-street__hit:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 4px; }
+.fx-street__cue {
+  position: absolute; left: 50%; bottom: 1%; transform: translate(-50%, 6px); opacity: 0; pointer-events: none;
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: var(--fx-radius-pill); white-space: nowrap;
+  background: rgba(255, 255, 255, 0.95); box-shadow: var(--fx-shadow); color: var(--fx-ink);
+  font: 700 var(--fx-text-xs) var(--fx-font-body); letter-spacing: 0.04em;
+  transition: opacity var(--fx-base) var(--fx-ease), transform var(--fx-base) var(--fx-ease);
+}
+.fx-street__shop.is-hover .fx-street__cue { opacity: 1; transform: translate(-50%, 0); }
+/* Touch screens have no hover: keep the cue visible so the shops read as tappable. */
+@media (hover: none) { .fx-street__cue { opacity: 0.95; transform: translate(-50%, 0); } }
+
+/* Printing & Gifts: "Printing or Gifts?" */
+.fx-street__ask {
+  position: absolute; z-index: 2; left: 50%; top: 34%; transform: translateX(-50%); width: max-content; max-width: 96%;
+  display: grid; gap: 10px; justify-items: center; padding: 12px 14px; border-radius: var(--fx-radius);
+  background: var(--fx-surface); border: 1px solid var(--fx-line); box-shadow: var(--fx-shadow-lg);
+  font-family: var(--fx-font-body); animation: fx-menu-in var(--fx-base) var(--fx-ease);
+}
+.fx-street__ask p { margin: 0; font-size: var(--fx-text-sm); font-weight: 700; color: var(--fx-ink); text-align: center; }
+.fx-street__ask > div { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.fx-street__choice {
+  display: inline-flex; align-items: center; min-height: 38px; padding: 0 16px; border-radius: var(--fx-radius-pill);
+  border: 1px solid var(--fx-line-strong); background: var(--fx-surface); color: var(--fx-ink); text-decoration: none;
+  font: 700 var(--fx-text-sm) var(--fx-font-body); transition: background var(--fx-fast) var(--fx-ease), border-color var(--fx-fast) var(--fx-ease);
+}
+.fx-street__choice:hover { background: var(--fx-surface-blush); border-color: var(--fx-primary-ink); }
+.fx-street__choice:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 2px; }
+/* Texts follow the page direction even though the street itself is laid out left to right. */
+:root[dir='rtl'] .fx-street__cue, :root[dir='rtl'] .fx-street__ask { direction: rtl; }
+:root[dir='rtl'] .fx-street__arrow { display: inline-block; transform: scaleX(-1); }
+@media (prefers-reduced-motion: reduce) { .fx-street__art.is-hover { transform: none; } }
+
+/* Phones and portrait tablets: keep the shops at a readable size and let the scroll pan along the street. */
+@media (max-width: 900px) and (orientation: portrait) {
+  .fx-hero__street-wrap { justify-content: flex-start; align-items: center; padding-bottom: 24px; }
+  .fx-hero__street { width: min(calc((100svh - var(--fx-header-h)) * 0.6 * 2.667), 1600px); margin-inline-start: var(--fx-gutter); }
+}
+
+/* ---------- Text ---------- */
+.fx-hero__welcome { position: absolute; inset-inline: 0; top: 5%; display: grid; justify-items: center; text-align: center; padding: 0 var(--fx-s4); pointer-events: none; }
+.fx-hero__title {
+  margin: 0; font: 600 clamp(2.6rem, 1.6rem + 4.4vw, 5.6rem)/1 var(--fx-font-display); color: var(--fx-ink);
+  text-shadow: 0 2px 24px rgba(255, 253, 249, 0.9);
+}
+/* "All in One Place." with the Fiesta logo (the site's name) right under it. */
+.fx-hero__tagline {
+  position: absolute; inset-inline: 0; top: 3.5%; display: grid; justify-items: center; gap: clamp(4px, 1vh, 10px);
+  padding: 0 var(--fx-s4); text-align: center; opacity: 0; pointer-events: none;
+}
+.fx-hero__tagline p { margin: 0; font: 600 clamp(2rem, 1.3rem + 3vw, 4.1rem)/1.05 var(--fx-font-display); color: var(--fx-ink); }
+.fx-hero__brand { display: flex; justify-content: center; line-height: 0; }
+.fx-hero__brand .fx-logo { height: clamp(46px, 2.4rem + 2.2vw, 76px); }
+
+.fx-hero__captions { position: absolute; inset-inline-start: clamp(16px, 4vw, 56px); bottom: clamp(20px, 6vh, 56px); margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.fx-hero__caption {
+  position: absolute; bottom: 0; inset-inline-start: 0; display: grid; gap: 4px; width: max-content; max-width: min(78vw, 360px);
+  padding: var(--fx-s3) var(--fx-s4); border-radius: var(--fx-radius); opacity: 0;
+  background: rgba(255, 253, 249, 0.9); backdrop-filter: blur(8px); box-shadow: var(--fx-shadow);
+  border-inline-start: 5px solid var(--fx-blush); color: var(--fx-ink);
+}
+.fx-hero__caption--sweets { border-inline-start-color: var(--fx-butter); }
+.fx-hero__caption--gifts { border-inline-start-color: var(--fx-lavender); }
+.fx-hero__caption--photo { border-inline-start-color: var(--fx-sage); }
+.fx-hero__caption--catering { border-inline-start-color: #D6BC98; }
+.fx-hero__caption-num { font-size: var(--fx-text-xs); font-weight: 800; letter-spacing: 0.14em; color: var(--fx-primary-ink); }
+.fx-hero__caption strong { font: 600 1.45rem/1.1 var(--fx-font-display); }
+.fx-hero__caption span:last-child { font-size: var(--fx-text-sm); color: var(--fx-ink-soft); }
+
+.fx-hero__hint {
+  position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%); display: grid; justify-items: center; gap: 8px;
+  font-size: var(--fx-text-xs); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--fx-ink-soft);
+}
+.fx-hero__hint-line { width: 2px; height: 34px; border-radius: 2px; background: linear-gradient(var(--fx-primary-ink), transparent); animation: fx-hero-hint 1.6s var(--fx-ease) infinite; }
+@keyframes fx-hero-hint { 0% { transform: scaleY(0); transform-origin: top; } 50% { transform: scaleY(1); transform-origin: top; } 51% { transform-origin: bottom; } 100% { transform: scaleY(0); transform-origin: bottom; } }
+
+.fx-hero__skip { position: absolute; inset-inline-end: clamp(16px, 4vw, 56px); bottom: clamp(20px, 6vh, 56px); background: rgba(255, 253, 249, 0.85); backdrop-filter: blur(6px); }
+
+/* ---------- Reduced motion: the final view, still ---------- */
+.fx-hero--still { height: auto; }
+.fx-hero--still .fx-hero__stage { position: relative; top: 0; height: calc(100svh - var(--fx-header-h)); min-height: 560px; }
+.fx-hero--still .fx-hero__corridor, .fx-hero--still .fx-hero__captions, .fx-hero--still .fx-hero__hint, .fx-hero--still .fx-hero__skip { display: none; }
+.fx-hero--still .fx-hero__street { opacity: 1; width: min(calc(100vw - 2 * var(--street-gutter)), 1600px, calc((100svh - var(--fx-header-h) - var(--street-top) - 24px) * 2.667)); margin-inline-start: 0; }
+.fx-hero--still .fx-hero__street-wrap { justify-content: center; align-items: center; padding-bottom: 24px; }
+.fx-hero--still .fx-hero__welcome { display: none; }
+.fx-hero--still .fx-hero__tagline { opacity: 1; }
+
+@media (max-width: 720px) {
+  .fx-hero { height: 500svh; }
+  .fx-hero__caption strong { font-size: 1.2rem; }
+  .fx-hero__captions { bottom: 76px; }
+  .fx-hero__skip { inset-inline-end: 50%; transform: translateX(50%); bottom: 18px; }
+  :root[dir='rtl'] .fx-hero__skip { transform: translateX(-50%); }
+  .fx-hero__hint { display: none; }
+}
+
+/* ---------- Night view (2026-12-05): a dusk-blue market with its lights on ---------- */
+.fx-hero { --night-sky: #1C1930; --night-text: #FBF3E8; }
+.fx-hero__stage, .fx-street__day { transition: background-color 600ms var(--fx-ease), filter 600ms var(--fx-ease); }
+.fx-hero--night { background-color: var(--night-sky); }
+.fx-hero--night .fx-hero__stage {
+  background-color: var(--night-sky);
+  /* A few stars, very quiet. */
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 18%, rgba(255, 244, 214, 0.8), transparent 60%),
+    radial-gradient(1px 1px at 28% 9%, rgba(255, 244, 214, 0.7), transparent 60%),
+    radial-gradient(1.5px 1.5px at 46% 22%, rgba(255, 244, 214, 0.6), transparent 60%),
+    radial-gradient(1px 1px at 63% 12%, rgba(255, 244, 214, 0.8), transparent 60%),
+    radial-gradient(1.5px 1.5px at 79% 20%, rgba(255, 244, 214, 0.7), transparent 60%),
+    radial-gradient(1px 1px at 91% 8%, rgba(255, 244, 214, 0.6), transparent 60%),
+    radial-gradient(60% 40% at 50% 100%, rgba(255, 184, 103, 0.12), transparent 70%);
+}
+/* The walk: the corridor drawings take a dusk tint (one blended layer, cheap while scrolling). */
+.fx-hero__corridor::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(55% 50% at 50% 45%, #75709A, #2E2B48 80%); mix-blend-mode: multiply;
+  transition: opacity 600ms var(--fx-ease);
+}
+.fx-hero--night .fx-hero__corridor::after { opacity: 1; }
+/* Warm light from the stalls and the end of the corridor (screen blend, above the tint). */
+.fx-hero__corridor-glow {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; mix-blend-mode: screen;
+  background:
+    radial-gradient(9% 12% at 50% 44%, rgba(255, 217, 138, 0.6), transparent 70%),
+    radial-gradient(12% 14% at 24% 50%, rgba(255, 184, 103, 0.3), transparent 70%),
+    radial-gradient(12% 14% at 76% 50%, rgba(255, 184, 103, 0.3), transparent 70%),
+    radial-gradient(40% 8% at 50% 27%, rgba(255, 233, 176, 0.14), transparent 70%);
+  transition: opacity 600ms var(--fx-ease);
+}
+.fx-hero--night .fx-hero__corridor-glow { opacity: 1; }
+.fx-hero__corridor::after { z-index: 1; }
+/* The street: dimmed, then the lights layer (screen blend) on top. */
+.fx-hero--night .fx-street__day { filter: brightness(0.5) saturate(0.85) contrast(1.05); }
+.fx-street__lights {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  mix-blend-mode: screen; animation: fx-lights-on 900ms var(--fx-ease) both;
+}
+@keyframes fx-lights-on { from { opacity: 0; } to { opacity: 1; } }
+.fx-street__bulb { animation: fx-twinkle 2.8s ease-in-out infinite; }
+@keyframes fx-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .fx-street__lights, .fx-street__bulb { animation: none; } }
+
+/* Text and controls on the dark sky. */
+.fx-hero--night .fx-hero__title, .fx-hero--night .fx-hero__tagline p { color: var(--night-text); text-shadow: 0 2px 28px rgba(255, 196, 120, 0.25); }
+.fx-hero--night .fx-hero__brand [fill="#3B2A22"] { fill: var(--night-text); }
+.fx-hero--night .fx-hero__brand [stroke="#3B2A22"] { stroke: var(--night-text); }
+.fx-hero--night .fx-hero__hint { color: rgba(251, 243, 232, 0.75); }
+.fx-hero--night .fx-hero__hint-line { background: linear-gradient(#FFD98A, transparent); }
+.fx-hero--night .fx-hero__caption { background: rgba(36, 31, 58, 0.82); color: var(--night-text); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+.fx-hero--night .fx-hero__caption span:last-child { color: rgba(251, 243, 232, 0.75); }
+.fx-hero--night .fx-hero__caption-num { color: #FFD98A; }
+.fx-hero--night .fx-hero__skip { background: rgba(36, 31, 58, 0.75); color: var(--night-text); border-color: rgba(251, 243, 232, 0.25); }
+.fx-hero--night .fx-street__cue { background: rgba(36, 31, 58, 0.92); color: var(--night-text); }

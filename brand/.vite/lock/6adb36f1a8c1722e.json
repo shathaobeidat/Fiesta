@@ -1,0 +1,14 @@
+{
+  "command": "dev",
+  "root": "C:/Users/Orange/Desktop/fiesta/brand",
+  "configFile": null,
+  "mode": "development",
+  "pid": 11412,
+  "startTime": "win32:639318942907901946",
+  "urls": {
+    "local": [
+      "http://localhost:5180/"
+    ],
+    "network": []
+  }
+}

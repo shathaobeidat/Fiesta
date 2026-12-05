@@ -1,0 +1,104 @@
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
+  min-height: 46px; padding: 0 var(--s5);
+  border-radius: 999px; border: 1px solid transparent;
+  font-weight: 600; font-size: var(--fx-fs-button); letter-spacing: 0.01em;
+  cursor: pointer; white-space: nowrap;
+  transition: background 0.25s var(--ease), color 0.25s var(--ease), border-color 0.25s var(--ease), transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
+}
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn--primary { background: var(--ink); color: var(--ivory); }
+.btn--primary:hover:not(:disabled) { background: #2a1d17; transform: translateY(-1px); box-shadow: var(--shadow); }
+.btn--soft { background: var(--blush); color: var(--ink); }
+.btn--soft:hover:not(:disabled) { background: #e9b7c1; }
+.btn--ghost { background: transparent; border-color: var(--line-strong); color: var(--ink); }
+.btn--ghost:hover:not(:disabled) { border-color: var(--ink); }
+.btn--link { background: none; border: 0; padding: 0; min-height: auto; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line-strong); }
+.btn--link:hover { text-decoration-color: var(--ink); }
+.btn--block { width: 100%; }
+.btn--sm { min-height: 36px; padding: 0 var(--s4); font-size: var(--fx-fs-label); }
+
+.icon-btn {
+  position: relative; display: inline-grid; place-items: center;
+  width: 44px; height: 44px; border-radius: 999px;
+  background: transparent; border: 0; cursor: pointer; color: var(--ink);
+  transition: background 0.2s var(--ease);
+}
+.icon-btn:hover { background: rgba(59, 42, 34, 0.06); }
+.icon-btn .count {
+  position: absolute; top: 2px; inset-inline-end: 0;
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: var(--blush-deep); color: var(--ivory);
+  font-size: var(--fx-fs-small); font-weight: 700; display: grid; place-items: center;
+}
+
+/* ---------- Forms ---------- */
+.field { display: grid; gap: var(--s2); }
+.field label { font-size: var(--fx-fs-label); font-weight: 600; color: var(--ink-soft); }
+.input, .select, .textarea {
+  width: 100%; min-height: 48px; padding: 0 var(--s4);
+  border: 1px solid var(--line-strong); border-radius: var(--radius);
+  background: var(--bg); color: var(--ink); font: inherit;
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.textarea { padding: var(--s3) var(--s4); min-height: 96px; resize: vertical; }
+.input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--lavender-deep); box-shadow: 0 0 0 4px rgba(217, 197, 232, 0.45); }
+.field-error { color: var(--danger); font-size: var(--fx-fs-small); }
+.form-error { background: #fbeceb; color: var(--danger); border-radius: var(--radius); padding: var(--s3) var(--s4); font-size: var(--fx-fs-small); }
+.form-success { background: #eef4ec; color: var(--sage-deep); border-radius: var(--radius); padding: var(--s3) var(--s4); font-size: var(--fx-fs-small); }
+
+/* ---------- Chips ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line-strong);
+  background: transparent; cursor: pointer; font-size: var(--fx-fs-small); font-weight: 500;
+  transition: all 0.2s var(--ease);
+}
+.chip:hover { border-color: var(--ink); }
+.chip[aria-pressed='true'] { background: var(--ink); color: var(--ivory); border-color: var(--ink); }
+
+/* ---------- Status badge ---------- */
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 12px; border-radius: 999px; font-size: var(--fx-fs-small); font-weight: 600;
+  background: var(--beige); color: var(--ink);
+}
+.badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.6; }
+.badge--confirmed, .badge--paid { background: #e8f0e6; color: var(--sage-deep); }
+.badge--preparing, .badge--ready, .badge--in_progress { background: #f1e8f8; color: var(--lavender-deep); }
+.badge--completed { background: var(--sage); color: #3f5a3a; }
+.badge--pending_payment, .badge--pending { background: #fbf1d8; color: var(--butter-deep); }
+.badge--expired, .badge--failed { background: #f3ebe6; color: var(--ink-faint); }
+.badge--refunded { background: #fbeceb; color: var(--danger); }
+
+/* ---------- Skeleton / loading ---------- */
+.skeleton { background: linear-gradient(90deg, var(--beige) 0%, #fbf4ea 50%, var(--beige) 100%); background-size: 200% 100%; animation: shimmer 1.4s infinite linear; border-radius: var(--radius); }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.spinner { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--ink); animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.loading-block { display: grid; place-items: center; padding: var(--s8) 0; }
+.skip-link { position: absolute; inset-inline-start: 16px; top: -60px; z-index: 100; background: var(--ink); color: var(--ivory); padding: 10px 16px; border-radius: var(--radius); }
+.skip-link:focus { top: 12px; }
+
+/* ---------- Empty state ---------- */
+.empty { text-align: center; padding: var(--s7) var(--s5); border: 1px solid var(--line); border-radius: var(--radius-lg); background: #FBF8F5; }
+.empty h3 { margin-bottom: var(--s3); }
+.empty p { color: var(--ink-soft); margin-bottom: var(--s5); }
+
+/* ---------- Page header ---------- */
+/* Compact page intro (redesign 2026-12-04): white, title + one line, right under the header. Same look as .fx-page-intro. */
+.page-hero { padding-block: clamp(20px, 2.4vw, 32px) var(--s5); background: transparent; }
+.page-hero h1 { font-size: var(--fx-fs-page); font-weight: 600; } /* = --fx-title-md */
+.page-hero .lead { margin-top: 8px; font-size: var(--fx-fs-body); max-width: 70ch; }
+
+.breadcrumbs { display: flex; flex-wrap: wrap; gap: var(--s2); font-size: var(--fx-fs-small); color: var(--ink-faint); margin-bottom: var(--s5); }
+.breadcrumbs a:hover { color: var(--ink); }
+
+/* ---------- Ribbon (gift details) ---------- */
+.ribbon { position: absolute; inset: 0; pointer-events: none; }
+.ribbon::before, .ribbon::after { content: ''; position: absolute; background: rgba(255, 253, 249, 0.75); }
+.ribbon::before { top: 0; bottom: 0; inset-inline-start: 22%; width: 10px; }
+.ribbon::after { left: 0; right: 0; top: 30%; height: 10px; }

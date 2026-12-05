@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiesta Logo Concept</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Manrope:wght@500;600&family=Cormorant+Garamond:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --beige: #F5EBDD; --blush: #EFC6CE; --lavender: #D9C5E8; --butter: #F6DFA6; --sage: #C9D9C5; --ivory: #FFFDF9;
+    --ink: #3B2A22; --ink-soft: #6E5A4E; --line: rgba(59, 42, 34, .14);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ivory); color: var(--ink); font-family: Manrope, system-ui, sans-serif; }
+  header { padding: 48px 16px 8px; text-align: center; }
+  header h1 { font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 2.2rem; margin: 0 0 8px; }
+  header p { margin: 0 auto; max-width: 62ch; color: var(--ink-soft); line-height: 1.6; }
+  section { width: min(100% - 32px, 1180px); margin: 40px auto; }
+  h2 { font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 1.6rem; margin: 0 0 6px; }
+  .note { color: var(--ink-soft); font-size: .92rem; margin: 0 0 20px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+  .panel { border-radius: 14px; border: 1px solid var(--line); padding: 28px 20px 20px; display: grid; gap: 10px; justify-items: center; }
+  .panel--ivory { background: var(--ivory); }
+  .panel--beige { background: var(--beige); }
+  .panel svg { width: 100%; max-width: 420px; height: auto; }
+  .tag { font-size: .78rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); }
+  .tag b { color: var(--ink); }
+  .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .hero .panel svg { max-width: 520px; }
+  .sizes { display: flex; flex-wrap: wrap; gap: 28px; align-items: end; justify-content: center; }
+  .sizes figure { margin: 0; display: grid; gap: 8px; justify-items: center; font-size: .8rem; color: var(--ink-soft); }
+  .header-demo { width: 100%; display: flex; align-items: center; gap: 24px; padding: 14px 20px; border-radius: 10px; background: var(--ivory); border: 1px solid var(--line); font-size: .9rem; color: var(--ink-soft); }
+  .header-demo svg { width: 118px; height: auto; }
+  .header-demo span:first-of-type { margin-inline-start: auto; }
+  .specs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; font-size: .9rem; }
+  .specs div { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: #fff; }
+  .specs strong { display: block; margin-bottom: 4px; }
+  .swatches { display: flex; gap: 8px; margin-top: 6px; }
+  .swatches i { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); display: inline-block; }
+  @media (max-width: 760px) { .hero { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fiesta — Logo Concept 1</h1>
+  <p>Built from the written brief: script wordmark in warm dark brown, three pastel balloons above and to the right, a thin circular emblem, and a small uppercase descriptor. The descriptor wording is not decided yet — three options are shown below for you to choose from.</p>
+</header>
+
+<section>
+  <h2>Main composition</h2>
+  <p class="note">Approved descriptor: ALL IN ONE PLACE.</p>
+  <div class="hero">
+    <div class="panel panel--ivory"><span class="tag">On <b>Ivory</b> #FFFDF9</span><div data-logo="ALL IN ONE PLACE"></div></div>
+    <div class="panel panel--beige"><span class="tag">On <b>Warm Beige</b> #F5EBDD</span><div data-logo="ALL IN ONE PLACE"></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>Descriptor options (B approved)</h2>
+  <p class="note">Option B was chosen on 2026-12-03.</p>
+  <div class="grid">
+    <div class="panel panel--ivory"><span class="tag">Option <b>A</b></span><div data-logo="EVENTS &amp; CELEBRATIONS"></div></div>
+    <div class="panel panel--ivory"><span class="tag">Option <b>B</b> · approved</span><div data-logo="ALL IN ONE PLACE"></div></div>
+    <div class="panel panel--ivory"><span class="tag">Option <b>C</b></span><div data-logo="EVENT PLANNING"></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>Readability at small sizes</h2>
+  <p class="note">The website header uses the wordmark with balloons; the circle and descriptor are dropped below ~120&nbsp;px so the name stays legible.</p>
+  <div class="panel panel--ivory">
+    <div class="sizes">
+      <figure><div data-logo="ALL IN ONE PLACE" data-width="240"></div><figcaption>240 px</figcaption></figure>
+      <figure><div data-logo="ALL IN ONE PLACE" data-width="160"></div><figcaption>160 px</figcaption></figure>
+      <figure><div data-mark data-width="118"></div><figcaption>118 px · header</figcaption></figure>
+      <figure><div data-mark data-width="80"></div><figcaption>80 px</figcaption></figure>
+    </div>
+    <div class="header-demo"><div data-mark></div><span>Home</span><span>Services</span><span>Packages</span><span>AI Planner</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>Specification</h2>
+  <div class="specs">
+    <div><strong>Wordmark</strong>"Fiesta" in Great Vibes (flowing script, open-source), warm dark brown #3B2A22.</div>
+    <div><strong>Balloons</strong>Exactly three, thin brown strings meeting at one knot, ending at the tail of the "a".<span class="swatches"><i style="background:#EFC6CE"></i><i style="background:#F6DFA6"></i><i style="background:#D9C5E8"></i></span></div>
+    <div><strong>Circle</strong>1.2 px brown line at 45% opacity; it passes behind the wordmark and opens where the letters cross it.</div>
+    <div><strong>Descriptor</strong>Manrope 600, uppercase, wide letter-spacing, #6E5A4E — "ALL IN ONE PLACE" (approved).</div>
+  </div>
+</section>
+
+<script>
+/*
+ * One SVG builder so every preview is the same artwork.
+ * viewBox 600 × 440. The circle is masked wherever the wordmark crosses it.
+ */
+let n = 0
+function balloons() {
+  // Three balloons above and to the right of the wordmark; strings meet at one knot.
+  const knot = [420, 212]
+  const b = [
+    { cx: 392, cy: 104, rx: 25, ry: 31, fill: '#EFC6CE', rot: -12 },
+    { cx: 440, cy: 84,  rx: 27, ry: 33, fill: '#F6DFA6', rot: 4 },
+    { cx: 478, cy: 118, rx: 23, ry: 29, fill: '#D9C5E8', rot: 14 },
+  ]
+  return b.map(({ cx, cy, rx, ry, fill, rot }) => {
+    const bottom = [cx + Math.sin(rot * Math.PI / 180) * -ry, cy + ry * Math.cos(rot * Math.PI / 180)]
+    const midX = (bottom[0] + knot[0]) / 2 + (cx < knot[0] ? -6 : 6)
+    return `
+      <path d="M${bottom[0].toFixed(1)} ${(bottom[1] + 5).toFixed(1)} Q ${midX.toFixed(1)} ${((bottom[1] + knot[1]) / 2).toFixed(1)} ${knot[0]} ${knot[1]}" fill="none" stroke="#3B2A22" stroke-width="0.9" stroke-opacity=".55"/>
+      <g transform="rotate(${rot} ${cx} ${cy})">
+        <ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}" stroke="#3B2A22" stroke-opacity=".22" stroke-width="0.9"/>
+        <path d="M${cx - 3.5} ${cy + ry + 4.5} L${cx} ${cy + ry - 0.5} L${cx + 3.5} ${cy + ry + 4.5} Z" fill="${fill}" stroke="#3B2A22" stroke-opacity=".3" stroke-width="0.7" stroke-linejoin="round"/>
+        <ellipse cx="${cx - rx * 0.38}" cy="${cy - ry * 0.42}" rx="${rx * 0.16}" ry="${ry * 0.24}" fill="#FFFDF9" opacity=".75" transform="rotate(-22 ${cx - rx * 0.38} ${cy - ry * 0.42})"/>
+      </g>`
+  }).join('') + `<circle cx="${knot[0]}" cy="${knot[1]}" r="1.6" fill="#3B2A22" fill-opacity=".6"/>`
+}
+
+/** The circle opens behind the balloons (same shapes, drawn black with a margin, inside the mask). */
+function balloonGaps() {
+  return [
+    [392, 104, 25, 31, -12], [440, 84, 27, 33, 4], [478, 118, 23, 29, 14],
+  ].map(([cx, cy, rx, ry, rot]) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx + 7}" ry="${ry + 7}" transform="rotate(${rot} ${cx} ${cy})" fill="#000"/>`).join('')
+}
+
+function wordmark(size = 132, y = 262) {
+  return `<text x="300" y="${y}" text-anchor="middle" font-family="'Great Vibes', cursive" font-size="${size}" fill="#3B2A22">Fiesta</text>`
+}
+
+function fullLogo(descriptor) {
+  const id = 'm' + (++n)
+  return `<svg viewBox="0 0 600 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fiesta — ${descriptor}">
+    <defs>
+      <mask id="${id}">
+        <rect width="600" height="440" fill="#fff"/>
+        <text x="300" y="262" text-anchor="middle" font-family="'Great Vibes', cursive" font-size="132" fill="#000" stroke="#000" stroke-width="16">Fiesta</text>
+        ${balloonGaps()}
+      </mask>
+    </defs>
+    <circle cx="300" cy="200" r="162" fill="none" stroke="#3B2A22" stroke-opacity=".45" stroke-width="1.2" mask="url(#${id})"/>
+    ${balloons()}
+    ${wordmark()}
+    <text x="300" y="322" text-anchor="middle" font-family="Manrope, sans-serif" font-weight="600" font-size="15" letter-spacing="5.2" fill="#6E5A4E">${descriptor}</text>
+  </svg>`
+}
+
+/** Compact mark for the website header: wordmark + balloons only. */
+function mark() {
+  return `<svg viewBox="136 40 378 252" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fiesta">
+    ${balloons()}
+    ${wordmark()}
+  </svg>`
+}
+
+document.fonts.ready.then(() => {
+  document.querySelectorAll('[data-logo]').forEach((el) => {
+    el.innerHTML = fullLogo(el.dataset.logo)
+    if (el.dataset.width) el.firstElementChild.style.width = el.dataset.width + 'px'
+  })
+  document.querySelectorAll('[data-mark]').forEach((el) => {
+    el.innerHTML = mark()
+    if (el.dataset.width) el.firstElementChild.style.width = el.dataset.width + 'px'
+  })
+})
+</script>
+</body>
+</html>
