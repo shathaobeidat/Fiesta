@@ -1,8 +1,8 @@
 .bag { padding-top: var(--s2); }
 .bag__layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: clamp(28px, 4vw, 72px); align-items: start; }
-.bag__lines { list-style: none; margin: 0; padding: 0; display: grid; }
-.bag-line { display: grid; grid-template-columns: 128px minmax(0, 1fr) auto; gap: var(--s5); padding-block: var(--s5); border-bottom: 1px solid var(--line); }
-.bag-line:first-child { border-top: 1px solid var(--line); }
+/* Each item is its own card (2026-12-07), with a 16px gap between cards. */
+.bag__lines { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s4); }
+.bag-line { display: grid; grid-template-columns: 128px minmax(0, 1fr) auto; gap: var(--s5); padding: var(--s4); border: 1px solid var(--fx-line); border-radius: var(--fx-radius-card); background: var(--fx-surface); box-shadow: var(--fx-shadow-card); }
 .bag-line.is-unavailable { opacity: 0.75; }
 .bag-line__img { width: 128px; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #FBF8F5; }
 .bag-line__info { display: grid; gap: 4px; align-content: start; }
@@ -10,8 +10,13 @@
 .bag-line__meta { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); color: var(--ink-soft); font-size: var(--fx-fs-small); }
 .bag-line__meta span { display: inline-flex; align-items: center; gap: 6px; }
 .bag-line__side { display: grid; justify-items: end; align-content: space-between; gap: var(--s3); }
-/* Order summary: no card, just rules and type, aligned with the first line of the bag. */
-.bag__summary { position: sticky; top: calc(var(--header-h) + var(--s5)); display: grid; gap: var(--s5); padding-top: var(--s5); border-top: 1px solid var(--ink, #3B2A22); }
+.bag-line__side strong { font-size: var(--fx-fs-card); }
+.bag-line__remove { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--fx-radius-pill); background: none; cursor: pointer; font: 600 var(--fx-fs-small) var(--fx-font-body); color: var(--fx-ink-soft); }
+.bag-line__remove:hover { color: var(--fx-danger); background: var(--fx-danger-bg); }
+.bag-line__remove:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 2px; }
+/* Order summary: a warm cream card that stays in view on desktop. */
+.bag__summary { position: sticky; top: calc(var(--header-h) + var(--s5)); display: grid; gap: var(--s4); padding: clamp(20px, 2vw, 28px); border-radius: var(--fx-radius-card); background: var(--fx-cream); border: 1px solid var(--fx-line); }
+.bag__continue { justify-self: center; font-size: var(--fx-fs-label); font-weight: 600; color: var(--fx-rose); text-decoration: underline; text-underline-offset: 4px; }
 .bag__summary-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); }
 .bag__summary-head h2 { margin: 0; font-size: var(--fx-fs-card); line-height: var(--fx-lh-card); }
 .bag__summary-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); max-height: 40vh; overflow-y: auto; }

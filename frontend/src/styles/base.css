@@ -19,6 +19,10 @@ button { font: inherit; color: inherit; }
 h1, h2, h3, h4 { margin: 0; } /* families, sizes, weights: typography.css */
 p { margin: 0; }
 
+/* The footer sits at the bottom of short pages (no empty band under it). */
+#root:has(> .site-footer) { display: flex; flex-direction: column; min-height: 100svh; }
+#root:has(> .site-footer) > #main { flex: 1 0 auto; }
+
 .container { width: min(100% - 2 * var(--gutter), var(--container)); margin-inline: auto; }
 .section { padding-block: var(--s8); }
 .section--tight { padding-block: var(--s7); }

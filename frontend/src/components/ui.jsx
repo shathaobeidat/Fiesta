@@ -5,6 +5,7 @@ import { useSession } from '../context/SessionContext.jsx'
 import { formatMoney } from '../lib/format.js'
 import { unsplash, unsplashSrcSet } from '../lib/images.js'
 import { HeartIcon, StarIcon } from './Icons.jsx'
+import './Cards.css' // shared image, money, rating and favorite styles
 
 /** Sharp, lazy-loaded Unsplash image with a srcset for every screen density. */
 export function Img({ src, alt = '', ratio = 4 / 3, sizes = '(max-width: 720px) 100vw, 33vw', eager = false, className = '' }) {

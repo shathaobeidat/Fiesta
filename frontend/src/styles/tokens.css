@@ -38,7 +38,7 @@
   --shadow: 0 10px 30px -14px rgba(59, 42, 34, 0.22);
   --shadow-lg: 0 24px 60px -24px rgba(59, 42, 34, 0.30);
 
-  --container: 1760px;          /* matches --fx-container: content fills ~92–95% of a desktop screen */
+  --container: 1440px;          /* matches --fx-container (2026-12-07) */
   --gutter: clamp(16px, 2.6vw, 48px);
   --bg: #FFFFFF;                /* white page background (redesign 2026-12-04); pastels stay accents */
   --header-h: 76px;

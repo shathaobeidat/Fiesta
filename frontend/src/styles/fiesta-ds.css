@@ -26,6 +26,16 @@
   --fx-primary-hover: #E8B3BF;
   --fx-primary-ink: #A45A6B;                /* blush text/lines on light backgrounds (AA) */
   --fx-accent-lavender: #77589A;            /* lavender text/lines on light backgrounds (AA) */
+  /* Refined marketplace accents (2026-12-07) */
+  --fx-rose: #A65368;                       /* dusty rose: primary actions (white text, AA) */
+  --fx-rose-hover: #8E4458;
+  --fx-cream: #FAF6F2;                      /* warm cream: alternating sections and summaries */
+  --fx-gold-soft: #F7E2AC;
+  --fx-lavender-soft: #E4D5EF;
+  --fx-radius-card: 16px;
+  --fx-radius-input: 12px;
+  --fx-shadow-card: 0 1px 2px rgba(57, 40, 32, 0.04), 0 8px 24px -18px rgba(57, 40, 32, 0.22);
+  --fx-shadow-card-hover: 0 2px 4px rgba(57, 40, 32, 0.04), 0 18px 36px -20px rgba(57, 40, 32, 0.3);
 
   /* Warm browns for text */
   --fx-ink: #3B2A22;
@@ -64,11 +74,12 @@
   --fx-slow: 420ms;
 
   --fx-header-h: 76px;
-  --fx-container: 1760px;                   /* content fills ~92–95% of a desktop screen */
+  --fx-container: 1440px;                   /* marketplace grid (2026-12-07): wide, never stretched */
   --fx-gutter: clamp(16px, 2.6vw, 48px);
-  --fx-container-read: 1480px;              /* detail, form and checkout pages: a comfortable reading width */
+  --fx-container-read: 1320px;              /* detail, form and checkout pages: a comfortable reading width */
   --fx-page-top: clamp(20px, 2.4vw, 32px);  /* header → first line of a page */
-  --fx-section-gap: clamp(40px, 5vw, 72px);
+  --fx-section-gap: clamp(56px, 6vw, 88px);  /* between homepage sections */
+  --fx-block-gap: clamp(28px, 3vw, 40px);    /* between blocks inside a page */
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -113,8 +124,13 @@
 }
 .fx-btn:active:not(:disabled) { transform: translateY(0) scale(0.98); }
 .fx-btn:disabled, .fx-btn[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
-.fx-btn--primary { background: var(--fx-primary); color: var(--fx-ink); }
-.fx-btn--primary:hover:not(:disabled) { background: var(--fx-primary-hover); transform: translateY(-1px); box-shadow: var(--fx-shadow-blush); }
+.fx-btn--primary { background: var(--fx-rose); color: #FFFFFF; }
+.fx-btn--primary:hover:not(:disabled) { background: var(--fx-rose-hover); transform: translateY(-1px); box-shadow: var(--fx-shadow-blush); }
+.fx-btn--primary.is-loading::after { border-color: #FFFFFF; border-inline-end-color: transparent; }
+.fx-btn--soft { background: var(--fx-blush); color: var(--fx-ink); }
+.fx-btn--soft:hover:not(:disabled) { background: var(--fx-primary-hover); }
+/* Comfortable 48px targets on every page; the hero keeps its own small button untouched. */
+.fx-btn:not(.fx-btn--sm):not(.fx-btn--lg):not(.fx-hero *) { min-height: 48px; }
 .fx-btn--secondary { background: var(--fx-ink); color: var(--fx-ivory); }
 .fx-btn--secondary:hover:not(:disabled) { background: #2A1D17; transform: translateY(-1px); box-shadow: var(--fx-shadow); }
 .fx-btn--ghost { background: transparent; border-color: var(--fx-line-strong); color: var(--fx-ink); }
@@ -155,7 +171,7 @@
 .fx-field__hint { font-size: var(--fx-text-xs); color: var(--fx-ink-soft); }
 .fx-field__error { display: flex; gap: var(--fx-s1); font-size: var(--fx-text-xs); font-weight: 600; color: var(--fx-danger); }
 .fx-input {
-  width: 100%; min-height: 48px; padding: 0 var(--fx-s4); border-radius: var(--fx-radius-sm);
+  width: 100%; min-height: 48px; padding: 0 var(--fx-s4); border-radius: var(--fx-radius-input);
   border: 1px solid var(--fx-line-strong); background: var(--fx-surface); color: var(--fx-ink);
   font: 500 var(--fx-text-md) var(--fx-font-body);
   transition: border-color var(--fx-fast) var(--fx-ease), box-shadow var(--fx-fast) var(--fx-ease);
@@ -242,37 +258,36 @@ textarea.fx-input { min-height: 120px; padding-block: var(--fx-s3); resize: vert
 .fx-card__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--fx-s3); margin-top: var(--fx-s2); }
 
 /*
- * Editorial card: the image leads (tall 4:5 frame), text sits on the white page with no box around it.
+ * Marketplace card (2026-12-07, was the borderless "editorial" card): white surface, subtle border,
+ * 16px corners, 4:3 image, and the price row pinned to the bottom so every card in a row lines up.
  * Used for service, package and planner suggestion cards so every listing shares one look.
  */
-.fx-card--editorial { overflow: visible; border: 0; border-radius: 0; background: transparent; }
-.fx-card--editorial.fx-card--interactive:hover { transform: none; box-shadow: none; }
-.fx-card--editorial .fx-card__media { aspect-ratio: 4 / 3; /* 2026-12-07: was 4/5 — the name and price now show on a laptop screen */ border-radius: var(--fx-radius); background: var(--fx-surface-soft); isolation: isolate; }
-.fx-card--editorial.fx-card--interactive:hover .fx-card__media img { transform: scale(1.035); }
-.fx-card--editorial .fx-card__media::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(59, 42, 34, 0.05); pointer-events: none; }
-.fx-card--editorial .fx-card__media .fx-badge { height: 24px; padding: 0 10px; background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(6px); font-size: var(--fx-fs-small); letter-spacing: 0.04em; }
-.fx-card--editorial .fx-card__media .fx-fav { background: rgba(255, 255, 255, 0.94); }
-.fx-card--editorial .fx-card__body { gap: 8px; padding: 18px 2px 0; }
-.fx-card--editorial .fx-card__title { font-size: var(--fx-fs-card); line-height: var(--fx-lh-card); }
+.fx-card--editorial { height: 100%; border-radius: var(--fx-radius-card); border: 1px solid var(--fx-line); background: var(--fx-surface); box-shadow: var(--fx-shadow-card); }
+.fx-card--editorial.fx-card--interactive:hover { transform: translateY(-3px); box-shadow: var(--fx-shadow-card-hover); border-color: var(--fx-line); }
+.fx-card--editorial .fx-card__media { aspect-ratio: 4 / 3; flex: none; border-radius: 0; background: var(--fx-surface-soft); isolation: isolate; }
+.fx-card--editorial.fx-card--interactive:hover .fx-card__media img { transform: scale(1.04); }
+.fx-card--editorial .fx-card__media .fx-badge { height: 26px; padding: 0 12px; background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(6px); font-size: var(--fx-fs-small); letter-spacing: 0.02em; }
+.fx-card--editorial .fx-card__media .fx-fav { background: rgba(255, 255, 255, 0.95); }
+.fx-card--editorial .fx-card__body { display: flex; flex-direction: column; flex: 1; gap: 8px; padding: 18px 20px 20px; }
+.fx-card--editorial .fx-card__title { font-size: var(--fx-fs-card); line-height: var(--fx-lh-card); transition: color var(--fx-base) var(--fx-ease); }
 .fx-card--editorial .fx-card__meta { font-size: var(--fx-text-sm); gap: 4px var(--fx-s3); }
-.fx-card--editorial .fx-card__text { font-size: var(--fx-fs-body); line-height: var(--fx-lh-body); }
+.fx-card--editorial .fx-card__text { font-size: var(--fx-fs-label); line-height: var(--fx-lh-body); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fx-card--editorial .fx-price__now { font-size: var(--fx-fs-card); font-weight: 800; color: var(--fx-ink); }
 .fx-card--editorial .fx-price__unit { font-size: var(--fx-text-sm); }
-.fx-card--editorial .fx-card__text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.fx-card--editorial .fx-card__foot { margin-top: var(--fx-s2); padding-top: var(--fx-s3); border-top: 1px solid var(--fx-line); }
-.fx-card--editorial.fx-card--interactive:hover .fx-card__title { color: var(--fx-primary-ink); }
-.fx-card--editorial .fx-card__title { transition: color var(--fx-base) var(--fx-ease); }
-.fx-card--editorial.fx-card--interactive:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 6px; border-radius: var(--fx-radius); }
+.fx-card--editorial .fx-card__foot { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--fx-line); }
+.fx-card--editorial.fx-card--interactive:hover .fx-card__title { color: var(--fx-rose); }
+.fx-card--editorial.fx-card--interactive:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 4px; }
 
 /*
  * Listing grid (Services, Favorites…): large portrait cards — 4 per row on large screens, 3 on laptops,
  * 2 on tablets and one comfortable card per row on phones (density redesign 2026-12-04).
  */
-.fx-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(36px, 3.4vw, 56px) clamp(18px, 2vw, 32px); }
+.fx-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px 24px; }
 @media (min-width: 560px) { .fx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 900px) { .fx-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (min-width: 1360px) { .fx-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1280px) { .fx-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* Fewer, larger columns for richer cards such as packages. */
-@media (min-width: 1360px) { .fx-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1280px) { .fx-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 .fx-provider { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--fx-s4); padding: var(--fx-s4); }
 .fx-provider__logo {
@@ -353,4 +368,55 @@ textarea.fx-input { min-height: 120px; padding-block: var(--fx-s3); resize: vert
  * :has() narrows the whole page at once, so the page intro and the content stay aligned.
  */
 .sd-page, .co-page, .pl-page { --fx-container: var(--fx-container-read); }
-#main:has(> .bag, > .purchases, > .booking-detail, > .profile, > .package-page) { --container: 1480px; }
+#main:has(> .bag, > .purchases, > .booking-detail, > .profile, > .package-page) { --container: 1320px; }
+
+/* ---------- Clickable cards (2026-12-07) ----------
+ * One stretched link on the title covers the whole card, so the favorite button and footer actions
+ * stay independent buttons (no buttons nested inside links). */
+.fx-card__link { color: inherit; text-decoration: none; }
+.fx-card__link::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.fx-card__link:focus-visible { outline: none; }
+.fx-card:has(.fx-card__link:focus-visible) { outline: 2px solid var(--fx-focus); outline-offset: 3px; }
+.fx-card .fx-fav, .fx-card__foot button, .fx-card__foot a, .fx-card__foot .fx-btn { position: relative; z-index: 2; }
+.fx-card .fx-card__media .fx-fav { position: absolute; }
+.fx-flip { display: inline-flex; }
+:root[dir='rtl'] .fx-flip { transform: scaleX(-1); }
+
+/* ---------- Package card ---------- */
+.fx-pkg__occasion { margin: 0; font-size: var(--fx-fs-small); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fx-rose); }
+:root[lang='ar'] .fx-pkg__occasion { letter-spacing: 0; text-transform: none; }
+.fx-pkg__services { display: grid; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; font-size: var(--fx-fs-label); color: var(--fx-ink-soft); }
+.fx-pkg__services li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fx-pkg__services li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-pkg__services svg { flex: none; color: var(--fx-success); }
+.fx-pkg__more { padding-inline-start: 22px; font-weight: 600; color: var(--fx-ink-faint); }
+.fx-pkg__foot { align-items: flex-end; }
+.fx-pkg__price { display: grid; gap: 2px; }
+.fx-pkg__save { font-size: var(--fx-fs-small); font-weight: 700; color: var(--fx-success); }
+.fx-pkg__cta { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fx-fs-small); font-weight: 700; color: var(--fx-rose); white-space: nowrap; }
+
+/* ---------- Filter chips (shared) ---------- */
+.fx-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.fx-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 18px; border-radius: var(--fx-radius-pill);
+  border: 1px solid var(--fx-line-strong); background: var(--fx-surface); color: var(--fx-ink-soft);
+  font: 600 var(--fx-fs-label) var(--fx-font-body); cursor: pointer; white-space: nowrap;
+  transition: background var(--fx-fast) var(--fx-ease), border-color var(--fx-fast) var(--fx-ease), color var(--fx-fast) var(--fx-ease);
+}
+.fx-chip:hover { border-color: var(--fx-ink-soft); color: var(--fx-ink); }
+.fx-chip[aria-pressed='true'] { background: var(--fx-surface-blush); border-color: var(--fx-rose); color: var(--fx-ink); }
+.fx-chip:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 2px; }
+
+/* Toolbar under a page intro: filters on one side, result count and clear on the other. */
+.fx-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--fx-s3) var(--fx-s5); padding-block: var(--fx-s4); margin-bottom: var(--fx-s6); border-block: 1px solid var(--fx-line); }
+.fx-toolbar__end { display: flex; align-items: center; gap: var(--fx-s4); margin-inline-start: auto; font-size: var(--fx-text-sm); color: var(--fx-ink-soft); }
+.fx-toolbar__clear { border: 0; background: none; padding: 0; cursor: pointer; font: 600 var(--fx-text-sm) var(--fx-font-body); color: var(--fx-rose); text-decoration: underline; text-underline-offset: 4px; }
+.fx-toolbar__clear:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 2px; }
+
+/* ---------- Page stacks and empty panels ---------- */
+.fx-stack { display: flex; flex-direction: column; gap: var(--fx-section-gap); }
+.fx-stack__title { margin-bottom: var(--fx-s5); }
+.fx-empty-panel { border-radius: var(--fx-radius-card); background: var(--fx-cream); border: 1px solid var(--fx-line); }
+.fx-state__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--fx-s3); margin-top: var(--fx-s2); }
+.fx-card--editorial .fx-card__foot { flex-wrap: wrap; row-gap: 6px; }
+.fx-card--editorial .fx-price { flex-wrap: nowrap; gap: 6px; white-space: nowrap; }

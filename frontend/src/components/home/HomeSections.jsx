@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useI18n } from '../../i18n/I18nContext.jsx'
 import { useApi } from '../../lib/useApi.js'
-import { ArrowIcon, CalendarIcon, CheckIcon, HeartIcon, StarIcon } from '../Icons.jsx'
+import { ArrowIcon, CalendarIcon, CheckIcon, ChevronIcon, HeartIcon, SparkleIcon, StarIcon } from '../Icons.jsx'
 import { Button } from '../ds/Button.jsx'
-import { Badge, FavoriteToggle, Price, Skeleton, StateBlock } from '../ds/Display.jsx'
-import { CardImage } from '../ds/Cards.jsx'
+import { Skeleton, StateBlock } from '../ds/Display.jsx'
+import { CardImage, PackageTile, ServiceTile } from '../ds/Cards.jsx'
 import { useReveal } from './useReveal.js'
 import './HomeSections.css'
 
@@ -36,106 +36,124 @@ function ViewAll({ to }) {
   )
 }
 
-/* ---------- 3. Featured Services (redesign 2026-12-04) ----------
- * Centred heading like the hero, then a slow moving strip of real services (not categories).
- * Shows the most recently added services (GET /api/services?sort=newest), each opening its own
- * service page. The strip pauses on hover, on keyboard focus and with the pause button; with
- * "reduce motion" it is a still row that scrolls sideways.
+/* ---------- Shop by occasion (2026-12-07) ----------
+ * Real occasions from GET /api/event-types in round image cards; each opens the Services page filtered
+ * by that occasion. Occasions have no image in the API, so each known one gets a matching photo here;
+ * a new occasion without a photo shows a soft sparkle instead.
  */
-const FEATURED_MAX = 12
-
-function FeatureCard({ service, hidden = false }) {
-  const { pick } = useI18n()
-  const name = pick(service, 'name')
-  return (
-    <li>
-      <Link to={`/services/${service.id}`} className="fx-home__feature" tabIndex={hidden ? -1 : undefined}>
-        <span className="fx-home__feature-media"><CardImage src={service.image} alt="" ratio={1} sizes="280px" /></span>
-        <span className="fx-home__feature-name">{name}</span>
-        {service.category && <span className="fx-home__feature-meta">{pick(service.category, 'name')}</span>}
-      </Link>
-    </li>
-  )
+const OCCASION_IMAGES = {
+  birthday: '1531956531700-dc0ee0f1f9a5',
+  engagement: '1515934751635-c81c6bc9a2d8',
+  graduation: '1627556704290-2b1f5853ff78',
+  'katb-kitab': '1469371670807-013ccf25f16a',
+  'private-celebration': '1530103862676-de8c9debad1d',
+  'baby-shower': '1544126592-807ade215a0b',
 }
 
-export function ServicesSection() {
-  const { t } = useI18n()
-  const { data, loading, error, reload } = useApi('/services', { sort: 'newest', per_page: FEATURED_MAX })
-  const [paused, setPaused] = useState(false)
+export function OccasionsSection() {
+  const { t, pick } = useI18n()
+  const { data, loading } = useApi('/event-types')
   const ref = useReveal()
-  const featured = (data?.data ?? []).filter((s) => s.image)
+  const occasions = data?.data ?? []
+  if (!loading && occasions.length === 0) return null
 
   return (
-    <section ref={ref} className="fx-home__section fx-reveal" aria-labelledby="home-services-title">
+    <section ref={ref} className="fx-home__section fx-reveal" aria-labelledby="home-occasions-title">
       <div className="fx-container">
-        <div className="fx-home__head fx-home__head--center">
-          <div>
-            <h2 id="home-services-title" className="fx-title fx-title--md">{t('home.featuredTitle')}</h2>
-            <p className="fx-lead fx-home__lead">{t('home.featuredLead')}</p>
-          </div>
-        </div>
-      </div>
-
-      {error ? (
-        <div className="fx-container"><StateBlock tone="error" icon="!" title={t('common.error')} action={<Button size="sm" variant="ghost" onClick={reload}>{t('common.retry')}</Button>} /></div>
-      ) : loading && !data ? (
-        <div className="fx-home__marquee"><div className="fx-home__marquee-track">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} width="clamp(240px, 21vw, 380px)" height="clamp(240px, 21vw, 380px)" radius={8} />)}</div></div>
-      ) : featured.length > 0 && (
-        <div className={`fx-home__marquee${paused ? ' is-paused' : ''}`}>
-          {/* About 5 seconds per card keeps the movement calm. */}
-          <div className="fx-home__marquee-track" style={{ '--duration': `${featured.length * 5}s` }}>
-            <ul className="fx-home__marquee-list" aria-label={t('home.featuredTitle')}>
-              {featured.map((s) => <FeatureCard key={s.id} service={s} />)}
-            </ul>
-            {/* The same cards again so the loop is seamless; hidden from screen readers and the keyboard. */}
-            <ul className="fx-home__marquee-list" aria-hidden="true" inert>
-              {featured.map((s) => <FeatureCard key={s.id} service={s} hidden />)}
-            </ul>
-          </div>
-        </div>
-      )}
-
-      <div className="fx-container fx-home__marquee-foot">
-        {featured.length > 0 && (
-          <button type="button" className="fx-btn fx-btn--quiet fx-btn--sm fx-home__marquee-toggle" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
-            {paused ? t('home.featuredPlay') : t('home.featuredPause')}
-          </button>
-        )}
-        <ViewAll to="/services" />
+        <SectionHead eyebrow={t('home.occasionsEyebrow')} title={<span id="home-occasions-title">{t('home.occasionsTitle')}</span>} lead={t('home.occasionsLead')} center />
+        <ul className="fx-home__cats">
+          {loading
+            ? Array.from({ length: 6 }).map((_, i) => <li key={i}><Skeleton height="auto" className="fx-home__cat-skeleton" radius="50%" /></li>)
+            : occasions.map((o) => (
+              <li key={o.slug}>
+                <Link to={`/services?event_type=${o.slug}`} className="fx-home__cat">
+                  <span className="fx-home__cat-media">
+                    {OCCASION_IMAGES[o.slug]
+                      ? <CardImage src={`https://images.unsplash.com/photo-${OCCASION_IMAGES[o.slug]}`} alt="" ratio={1} sizes="200px" />
+                      : <span className="fx-home__cat-fallback" aria-hidden="true"><SparkleIcon size={36} /></span>}
+                  </span>
+                  <span className="fx-home__cat-name">{pick(o, 'name')}</span>
+                </Link>
+              </li>
+            ))}
+        </ul>
       </div>
     </section>
   )
 }
 
-/* ---------- 4. Curated Packages ---------- */
-function PackageTile({ pkg, tone }) {
-  const { t, pick } = useI18n()
-  const name = pick(pkg, 'name')
-  const services = pkg.items.map((i) => pick(i.service, 'name'))
+/* ---------- Featured Services: a carousel of the newest real services (2026-12-07) ----------
+ * Uses the shared service card. Scrolls with the buttons, touch or trackpad, and snaps to whole
+ * cards so none is left awkwardly cut. Shows GET /api/services?sort=newest.
+ */
+const FEATURED_MAX = 12
+
+export function ServicesSection() {
+  const { t, pick, lang } = useI18n()
+  const { data, loading, error, reload } = useApi('/services', { sort: 'newest', per_page: FEATURED_MAX })
+  const ref = useReveal()
+  const track = useRef(null)
+  const [edges, setEdges] = useState({ start: true, end: false })
+  const featured = data?.data ?? []
+
+  const measure = useCallback(() => {
+    const el = track.current
+    if (!el) return
+    const x = Math.abs(el.scrollLeft) // negative in RTL
+    setEdges({ start: x < 8, end: x + el.clientWidth >= el.scrollWidth - 8 })
+  }, [])
+  useEffect(() => {
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [measure, featured.length])
+
+  const move = (dir) => {
+    const el = track.current
+    if (!el) return
+    const step = el.clientWidth * 0.9 * dir * (lang === 'ar' ? -1 : 1)
+    el.scrollBy({ left: step, behavior: 'smooth' })
+  }
 
   return (
-    <article className={`fx-card fx-card--interactive fx-home__package fx-home__package--${tone}`}>
-      <Link to={`/packages/${pkg.id}`} className="fx-home__package-link" aria-label={name} />
-      <div className="fx-card__media">
-        <CardImage src={pkg.image_url} alt="" sizes="(max-width: 720px) 100vw, 33vw" />
-        {pkg.saving_percent > 0 && <Badge tone="butter">{t('home.savePercent', { n: pkg.saving_percent })}</Badge>}
-        <FavoriteToggle type="package" id={pkg.id} name={name} />
-      </div>
-      <div className="fx-card__body">
-        {pkg.event_type && <p className="fx-eyebrow">{pick(pkg.event_type, 'name')}</p>}
-        <h3 className="fx-card__title">{name}</h3>
-        <ul className="fx-home__package-services" aria-label={t('home.packageServices', { n: services.length })}>
-          {services.map((s) => <li key={s}><CheckIcon size={14} /> {s}</li>)}
-        </ul>
-        <div className="fx-card__foot">
-          <Price amount={pkg.price} original={pkg.original_total} />
-          <span className="fx-home__package-more">{t('common.details')} <span className="fx-home__arrow"><ArrowIcon size={16} /></span></span>
+    <section ref={ref} className="fx-home__section fx-home__section--warm fx-reveal" aria-labelledby="home-services-title">
+      <div className="fx-container">
+        <div className="fx-home__head">
+          <div>
+            <p className="fx-eyebrow">{t('home.servicesEyebrow')}</p>
+            <h2 id="home-services-title" className="fx-title fx-title--md">{t('home.featuredTitle')}</h2>
+            <p className="fx-lead fx-home__lead">{t('home.featuredLead')}</p>
+          </div>
+          <div className="fx-home__head-actions">
+            {featured.length > 0 && (
+              <div className="fx-home__arrows">
+                <button type="button" className="fx-home__arrow-btn" onClick={() => move(-1)} disabled={edges.start} aria-label={t('home.featuredPrev')}><span className="fx-flip"><ChevronIcon dir="left" /></span></button>
+                <button type="button" className="fx-home__arrow-btn" onClick={() => move(1)} disabled={edges.end} aria-label={t('home.featuredNext')}><span className="fx-flip"><ChevronIcon dir="right" /></span></button>
+              </div>
+            )}
+            <ViewAll to="/services" />
+          </div>
         </div>
+
+        {error ? (
+          <StateBlock tone="error" icon="!" title={t('common.error')} action={<Button size="sm" variant="ghost" onClick={reload}>{t('common.retry')}</Button>} />
+        ) : (
+          <ul ref={track} className="fx-home__carousel" onScroll={measure} aria-label={t('home.featuredTitle')}>
+            {loading && !data
+              ? Array.from({ length: 4 }).map((_, i) => <li key={i}><Skeleton height={420} radius={16} /></li>)
+              : featured.map((sv) => (
+                <li key={sv.id}>
+                  <ServiceTile service={sv} to={`/services/${sv.id}`} description={pick(sv, 'excerpt')} sizes="(max-width: 600px) 85vw, 340px" />
+                </li>
+              ))}
+          </ul>
+        )}
       </div>
-    </article>
+    </section>
   )
 }
 
+/* ---------- Curated Packages (shared package card) ---------- */
 export function PackagesSection() {
   const { t } = useI18n()
   const { data, loading } = useApi('/packages')
@@ -145,20 +163,19 @@ export function PackagesSection() {
   if (!loading && packages.length === 0) return null
 
   return (
-    <section ref={ref} className="fx-home__section fx-home__section--warm fx-reveal" aria-labelledby="home-packages-title">
+    <section ref={ref} className="fx-home__section fx-reveal" aria-labelledby="home-packages-title">
       <div className="fx-container">
         <SectionHead
           eyebrow={t('home.packagesEyebrow')}
           title={<span id="home-packages-title">{t('home.packagesTitle')}</span>}
           lead={t('home.packagesLead')}
-          center
+          action={<ViewAll to="/packages" />}
         />
-        <div className="fx-home__packages">
+        <div className="fx-grid fx-grid--3 fx-home__packages">
           {loading
-            ? Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} height={460} radius={22} />)
-            : packages.slice(0, 3).map((p, i) => <PackageTile key={p.id} pkg={p} tone={['blush', 'lavender', 'sage'][i % 3]} />)}
+            ? Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} height={480} radius={16} />)
+            : packages.slice(0, 3).map((p) => <PackageTile key={p.id} pkg={p} />)}
         </div>
-        <div className="fx-home__foot"><ViewAll to="/packages" /></div>
       </div>
     </section>
   )
@@ -227,6 +244,30 @@ export function PlannerSection() {
   )
 }
 
+/* ---------- How Fiesta works (2026-12-07): the real three-step flow ---------- */
+export function HowSection() {
+  const { t } = useI18n()
+  const ref = useReveal()
+  const steps = t('home.how')
+
+  return (
+    <section ref={ref} className="fx-home__section fx-home__section--warm fx-reveal" aria-labelledby="home-how-title">
+      <div className="fx-container">
+        <SectionHead eyebrow={t('home.howEyebrow')} title={<span id="home-how-title">{t('home.howTitle')}</span>} center />
+        <ol className="fx-home__how">
+          {Array.isArray(steps) && steps.map((step, i) => (
+            <li key={step.title} className="fx-home__how-step">
+              <span className="fx-home__how-num" aria-hidden="true">{i + 1}</span>
+              <h3>{step.title}</h3>
+              <p>{step.text}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  )
+}
+
 /* ---------- 6. Create Your Special Memory ---------- */
 const MEMORIES = [
   { id: '1482731910308-31e96e5d1d28', en: 'Make a wish', ar: 'تمنَّ أمنية' },
@@ -237,9 +278,35 @@ const MEMORIES = [
   { id: '1544155892-b2b6c64204fc', en: 'Pure joy', ar: 'فرح خالص' },
 ]
 
+/* One swag of the garland: the string and its six pinned photos (repeated to loop seamlessly). */
+function Garland({ hidden = false }) {
+  const { lang } = useI18n()
+  return (
+    <div className="fx-home__garland" aria-hidden={hidden || undefined} inert={hidden || undefined}>
+      <svg className="fx-home__string" viewBox="0 0 1200 2" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 1 H 1200" />
+      </svg>
+      <ul className="fx-home__photos">
+        {MEMORIES.map((m, i) => (
+          <li key={m.id} className="fx-home__photo" style={{ '--i': i }}>
+            <span className="fx-home__pin" aria-hidden="true" />
+            <figure>
+              <CardImage src={`https://images.unsplash.com/photo-${m.id}`} alt={hidden ? '' : (m[lang] ?? m.en)} ratio={4 / 5} sizes="260px" />
+              <figcaption>{m[lang] ?? m.en}</figcaption>
+            </figure>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/* Moving garland (2026-12-07): the photos drift slowly along the string in a loop. It pauses on hover,
+ * on keyboard focus and with the pause button; with "reduce motion" it stays still and scrolls sideways. */
 export function MemoriesSection() {
-  const { t, lang } = useI18n()
+  const { t } = useI18n()
   const ref = useReveal()
+  const [paused, setPaused] = useState(false)
 
   return (
     <section ref={ref} className="fx-home__section fx-home__memories fx-reveal" aria-labelledby="home-memory-title">
@@ -249,21 +316,17 @@ export function MemoriesSection() {
           <h2 id="home-memory-title" className="fx-title fx-title--md">{t('home.memoryTitle')}</h2>
         </div>
       </div>
-      <div className="fx-home__line">
-        <svg className="fx-home__string" viewBox="0 0 1200 80" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 18 Q 600 92 1200 18" />
-        </svg>
-        <ul className="fx-home__photos">
-          {MEMORIES.map((m, i) => (
-            <li key={m.id} className="fx-home__photo" style={{ '--i': i }}>
-              <span className="fx-home__pin" aria-hidden="true" />
-              <figure>
-                <CardImage src={`https://images.unsplash.com/photo-${m.id}`} alt={m[lang] ?? m.en} ratio={4 / 5} sizes="(max-width: 720px) 45vw, 16vw" />
-                <figcaption>{m[lang] ?? m.en}</figcaption>
-              </figure>
-            </li>
-          ))}
-        </ul>
+      <div className={`fx-home__line${paused ? ' is-paused' : ''}`}>
+        <div className="fx-home__garlands">
+          <Garland />
+          <Garland hidden />
+          <Garland hidden />
+        </div>
+      </div>
+      <div className="fx-container fx-home__line-foot">
+        <button type="button" className="fx-btn fx-btn--quiet fx-btn--sm" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
+          {paused ? t('home.featuredPlay') : t('home.featuredPause')}
+        </button>
       </div>
     </section>
   )

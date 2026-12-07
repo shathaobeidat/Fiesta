@@ -5,7 +5,7 @@
 
 /* Search sits on the intro row, at the end. */
 .sv-search {
-  display: flex; align-items: center; gap: var(--fx-s2); flex: 0 1 340px; min-height: 44px; padding: 0 var(--fx-s4);
+  display: flex; align-items: center; gap: var(--fx-s2); flex: 0 1 340px; min-height: 48px; padding: 0 var(--fx-s4);
   border-radius: var(--fx-radius-pill); border: 1px solid var(--fx-line-strong); background: var(--fx-surface); color: var(--fx-ink-soft);
   transition: border-color var(--fx-fast) var(--fx-ease), box-shadow var(--fx-fast) var(--fx-ease);
 }
@@ -41,12 +41,12 @@
 :root[lang='ar'] .sv-label { letter-spacing: 0; text-transform: none; font-size: var(--fx-text-sm); }
 .sv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .sv-chip {
-  min-height: 32px; padding: 0 14px; border-radius: var(--fx-radius-pill); border: 1px solid var(--fx-line);
-  background: var(--fx-surface); color: var(--fx-ink-soft); font: 600 var(--fx-fs-small) var(--fx-font-body); cursor: pointer;
+  min-height: 38px; padding: 0 16px; border-radius: var(--fx-radius-pill); border: 1px solid var(--fx-line-strong);
+  background: var(--fx-surface); color: var(--fx-ink-soft); font: 600 var(--fx-fs-label) var(--fx-font-body); cursor: pointer;
   transition: background var(--fx-fast) var(--fx-ease), border-color var(--fx-fast) var(--fx-ease), color var(--fx-fast) var(--fx-ease);
 }
-.sv-chip:hover { border-color: var(--fx-line-strong); color: var(--fx-ink); }
-.sv-chip[aria-pressed='true'] { background: var(--fx-surface-blush); border-color: rgba(164, 90, 107, 0.35); color: var(--fx-ink); }
+.sv-chip:hover { border-color: var(--fx-ink-soft); color: var(--fx-ink); }
+.sv-chip[aria-pressed="true"] { background: var(--fx-surface-blush); border-color: var(--fx-rose); color: var(--fx-ink); }
 .sv-chip:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 2px; }
 
 .sv-toolbar__end { display: flex; align-items: center; gap: var(--fx-s4); margin-inline-start: auto; }

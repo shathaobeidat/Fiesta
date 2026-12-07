@@ -5,7 +5,7 @@ import { useSession } from '../context/SessionContext.jsx'
 import { api } from '../lib/api.js'
 import { formatDate, formatTime } from '../lib/format.js'
 import { EmptyState, ErrorBlock, Img, Loading, Money, PageHero } from '../components/ui.jsx'
-import { BagIcon, CalendarIcon, ChevronIcon, PinIcon } from '../components/Icons.jsx'
+import { BagIcon, CalendarIcon, ChevronIcon, PinIcon, TrashIcon } from '../components/Icons.jsx'
 import './Bag.css'
 
 /*
@@ -57,7 +57,7 @@ function PackageLine({ line, onRemove }) {
       </div>
       <div className="bag-line__side">
         {line.total ? <strong><Money amount={line.total} /></strong> : <span className="badge badge--expired">{t('bag.unavailable')}</span>}
-        <button type="button" className="btn btn--link small" onClick={() => onRemove(line.id)}>{t('common.remove')}</button>
+        <button type="button" className="bag-line__remove" onClick={() => onRemove(line.id)}><TrashIcon /> {t('common.remove')}</button>
       </div>
     </li>
   )
@@ -100,7 +100,7 @@ export default function Bag() {
       <PageHero title={t('bag.title')} />
       <section className="container bag">
         {lines.length === 0 ? (
-          <EmptyState title={t('bag.empty')} text={t('bag.emptyText')} action={<Link to="/services" className="btn btn--primary">{t('home.heroCta')}</Link>} />
+          <EmptyState title={t('bag.empty')} text={t('bag.emptyText')} action={<Link to="/services" className="fx-btn fx-btn--primary">{t('home.heroCta')}</Link>} />
         ) : (
           <div className="bag__layout">
             <ul className="bag__lines">
@@ -127,7 +127,7 @@ export default function Bag() {
                   </div>
                   <div className="bag-line__side">
                     {l.quote ? <strong><Money amount={l.quote.total} /></strong> : <span className="badge badge--expired">{t('bag.unavailable')}</span>}
-                    <button type="button" className="btn btn--link small" onClick={() => remove(l.id)}>{t('common.remove')}</button>
+                    <button type="button" className="bag-line__remove" onClick={() => remove(l.id)} aria-label={`${t('common.remove')}: ${pick(l.service)}`}><TrashIcon /> {t('common.remove')}</button>
                   </div>
                 </li>
               ))}
@@ -152,10 +152,11 @@ export default function Bag() {
                 })}
               </ul>
               <div className="bag__total"><span>{t('bag.total')}</span><strong><Money amount={meta.total} /></strong></div>
-              <button type="button" className="btn btn--primary btn--block" disabled={meta.payable_count === 0} onClick={toCheckout}>
+              <button type="button" className="fx-btn fx-btn--secondary fx-btn--lg fx-btn--block" disabled={meta.payable_count === 0} onClick={toCheckout}>
                 <BagIcon size={20} /> {t('bag.checkout')}
               </button>
               <p className="faint small bag__summary-note">{t('bag.note')} {t('bag.stripe')}</p>
+              <Link to="/services" className="bag__continue">{t('bag.continue')}</Link>
             </aside>
           </div>
         )}

@@ -36,6 +36,14 @@ const en = {
     remove: 'Remove', edit: 'Edit', error: 'Something went wrong. Please try again.', by: 'by',
   },
   home: {
+    occasionsEyebrow: 'Shop by occasion', occasionsTitle: 'Start from your occasion', occasionsLead: 'See the services providers offer for each kind of celebration.',
+    featuredPrev: 'Previous services', featuredNext: 'Next services',
+    howEyebrow: 'How Fiesta works', howTitle: 'Three steps to your celebration',
+    how: [
+      { title: 'Discover or describe', text: 'Browse services and packages, or describe your celebration to the AI Planner.' },
+      { title: 'Customise', text: 'Choose options and quantities, and pick a date and time that is really available.' },
+      { title: 'Book and pay', text: 'Review your bag, add the event location and pay securely through Stripe.' },
+    ],
     heroEyebrow: 'Small celebrations, beautifully planned',
     heroTitle: 'Every detail of your celebration, in one place.',
     heroLead: 'Sweets, gifts, printing, photography, catering and decoration from trusted providers, with clear prices and real availability.',
@@ -124,6 +132,10 @@ const en = {
   },
   calendar: { prev: 'Previous month', next: 'Next month', weekdays: ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'] },
   packages: {
+    factServices: 'Services', factGuests: 'Guests', factDiscount: 'Discount',
+    occasionLabel: 'Occasion', allOccasions: 'All occasions', results: '{n} packages', clear: 'Clear filter',
+    servicesIncluded: '{n} services included', youSave: 'You save {amount}', viewPackage: 'View package',
+    exploreIncluded: 'Explore the included services', discount: '{p}% off', perGuest: 'about {n} guests', more: '+{n} more',
     eyebrow: 'Packages', title: 'Curated celebration packages',
     lead: 'Fiesta pairs complementary services into packages with a genuine saving. Every original price is the provider’s real price.',
     save: 'Save {p}%', includes: 'Included services', was: 'Separately', now: 'Package price', guests: 'For about {n} guests',
@@ -141,6 +153,7 @@ const en = {
     confirmCancel: 'Cancel and refund', keep: 'Keep booking',
   },
   bag: {
+    continue: 'Continue shopping',
     summary: 'Order summary', items: '{n} items',
     title: 'Your bag', empty: 'Your bag is empty', emptyText: 'Add services to start planning your celebration.',
     checkout: 'Continue to checkout', total: 'Total', unavailable: 'Not available', timeLater: 'Date and time are chosen at checkout', qty: '× {n}', guests: '{n} guests',
@@ -207,7 +220,7 @@ const en = {
     title: 'My profile', details: 'Personal details', password: 'Change password',
     current: 'Current password', newPassword: 'New password', saved: 'Saved.', memberSince: 'Member since {date}',
   },
-  favorites: { title: 'My favorites', empty: 'No favorites yet', emptyText: 'Tap the heart on any service or package to keep it here.', add: 'Add to favorites', remove: 'Remove from favorites' },
+  favorites: { title: 'My favorites', lead: 'Services and packages you saved for later.', explore: 'Explore services', explorePackages: 'Explore packages', empty: 'No favorites yet', emptyText: 'Tap the heart on any service or package to keep it here.', add: 'Add to favorites', remove: 'Remove from favorites' },
   planner: {
     title: 'AI Event Planner',
     eyebrow: 'AI Event Planner',

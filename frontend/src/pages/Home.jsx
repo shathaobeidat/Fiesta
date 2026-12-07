@@ -1,6 +1,8 @@
 import ImmersiveHero from '../components/home/ImmersiveHero.jsx'
 import {
+  HowSection,
   MemoriesSection,
+  OccasionsSection,
   PackagesSection,
   PlannerSection,
   ReviewsSection,
@@ -9,18 +11,20 @@ import {
 } from '../components/home/HomeSections.jsx'
 
 /*
- * Homepage — approved section order (do not reorder):
- * Header · Immersive Hero · Explore Our Services · Curated Packages · AI Event Planner ·
- * Create Your Special Memory · Customer Reviews · Why Choose Fiesta? · Footer.
- * Header and Footer come from the shared layout (App.jsx).
+ * Homepage (marketplace order, 2026-12-07):
+ * Immersive Hero (protected, unchanged) · Shop by Occasion · Featured Services ·
+ * Curated Packages · AI Event Planner · How Fiesta Works · Celebration memories · Customer Reviews ·
+ * Why Choose Fiesta? Header and Footer come from the shared layout (App.jsx).
  */
 export default function Home() {
   return (
     <>
       <ImmersiveHero />
+      <OccasionsSection />
       <ServicesSection />
       <PackagesSection />
       <PlannerSection />
+      <HowSection />
       <MemoriesSection />
       <ReviewsSection />
       <WhySection />

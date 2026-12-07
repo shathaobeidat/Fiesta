@@ -83,7 +83,9 @@ class ServiceController extends Controller
     {
         $service = Service::bookable()
             ->with([
-                'category', 'vendor', 'rule', 'eventTypes',
+                'category', 'vendor', 'rule',
+                // Only occasions still offered on the site (a hidden occasion is not listed as "Suitable for").
+                'eventTypes' => fn ($q) => $q->where('is_active', true),
                 'reviews' => fn ($q) => $q->with('customer')->latest()->limit(10),
             ])
             ->withAvg('reviews', 'rating')

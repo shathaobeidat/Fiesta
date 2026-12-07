@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useI18n } from '../i18n/I18nContext.jsx'
 import { useSession } from '../context/SessionContext.jsx'
-import { BagIcon, ChevronIcon, GlobeIcon, HeartIcon, MenuIcon, UserIcon } from './Icons.jsx'
+import { BagIcon, ChevronIcon, GlobeIcon, HeartIcon, MenuIcon, SparkleIcon, UserIcon } from './Icons.jsx'
 import { IconButton } from './ds/Button.jsx'
 import { Dropdown, MenuItem, MenuSeparator } from './ds/Dropdown.jsx'
 import { Logo } from './ds/Logo.jsx'
@@ -38,7 +38,7 @@ export default function Header() {
     { to: '/', label: t('nav.home'), end: true },
     { to: '/services', label: t('nav.services') },
     { to: '/packages', label: t('nav.packages') },
-    { to: '/planner', label: t('nav.planner') },
+    { to: '/planner', label: t('nav.planner'), icon: <SparkleIcon size={15} /> },
   ]
 
   const onLogout = async () => {
@@ -50,7 +50,7 @@ export default function Header() {
   const initials = user?.name?.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
 
   const navLinks = (className) => links.map((l) => (
-    <NavLink key={l.to} to={l.to} end={l.end} className={className}>{l.label}</NavLink>
+    <NavLink key={l.to} to={l.to} end={l.end} className={className}>{l.icon && <span className="fx-header__spark">{l.icon}</span>}{l.label}</NavLink>
   ))
 
   return (
@@ -66,7 +66,7 @@ export default function Header() {
 
         <div className="fx-header__actions">
           {!isVendor && <IconButton to="/favorites" label={t('nav.favorites')} count={user ? favoritesCount : 0}>
-            <HeartIcon />
+            <HeartIcon size={24} />
           </IconButton>}
           {!isVendor && <IconButton to="/bag" label={t('nav.bag')} count={user ? cartCount : 0}>
             <BagIcon size={24} />

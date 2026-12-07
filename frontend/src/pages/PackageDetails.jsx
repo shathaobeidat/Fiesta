@@ -1,17 +1,22 @@
 import { Link, useParams } from 'react-router-dom'
 import { useI18n } from '../i18n/I18nContext.jsx'
 import { useApi } from '../lib/useApi.js'
-import { ErrorBlock, FavoriteButton, Img, Loading, Money } from '../components/ui.jsx'
+import { formatMoney } from '../lib/format.js'
+import { ArrowIcon } from '../components/Icons.jsx'
+import { ErrorBlock, Loading } from '../components/ui.jsx'
+import { Badge, FavoriteToggle, Price } from '../components/ds/Display.jsx'
+import { CardImage } from '../components/ds/Cards.jsx'
 import NotFound from './NotFound.jsx'
 import './PackageDetails.css'
 
 /*
- * Package details. Booking a package (one payment → separate bookings per service)
- * waits for the owner's decision on how the discount and commission combine.
+ * Package details (2026-12-07): image and a pricing card side by side, then the included services as cards.
+ * Booking a package as one order is not available yet, so the page offers no booking button:
+ * the main action leads to the included services, which can each be booked today.
  */
 export default function PackageDetails() {
   const { id } = useParams()
-  const { t, pick } = useI18n()
+  const { t, pick, lang } = useI18n()
   const { data, loading, error, reload } = useApi(`/packages/${id}`)
 
   if (loading) return <Loading />
@@ -19,52 +24,64 @@ export default function PackageDetails() {
   if (error) return <div className="container section"><ErrorBlock onRetry={reload} /></div>
 
   const p = data.data
+  const name = pick(p)
 
   return (
-    <section className="container package-page">
-      <nav className="breadcrumbs"><Link to="/packages">{t('nav.packages')}</Link><span>/</span><span>{pick(p)}</span></nav>
+    <div className="fx-page pk-page">
+      <div className="fx-container">
+        <nav className="pk-crumbs" aria-label="Breadcrumb">
+          <Link to="/packages">{t('nav.packages')}</Link><span aria-hidden="true">/</span><span aria-current="page">{name}</span>
+        </nav>
 
-      <div className="package-hero">
-        <div className="package-hero__img">
-          <Img src={p.image_url} alt={pick(p)} ratio={4 / 3} sizes="(max-width: 900px) 100vw, 55vw" eager />
-          <span className="ribbon" aria-hidden="true" />
-        </div>
-        <div className="package-hero__copy">
-          {p.event_type && <span className="eyebrow">{pick(p.event_type)}</span>}
-          <h1>{pick(p)}</h1>
-          <p className="lead">{pick(p, 'description')}</p>
-          {p.guest_count && <p className="muted">{t('packages.guests', { n: p.guest_count })}</p>}
-          <div className="package-price">
-            <div><span className="faint">{t('packages.was')}</span><s><Money amount={p.original_total} /></s></div>
-            <div><span className="faint">{t('packages.now')}</span><strong><Money amount={p.price} /></strong></div>
-            <span className="package-price__save">{t('packages.save', { p: p.saving_percent })}</span>
+        <div className="pk-hero">
+          <div className="pk-hero__media">
+            <CardImage src={p.image_url} alt={name} sizes="(max-width: 900px) 100vw, 720px" />
+            {p.saving_percent > 0 && <Badge tone="butter">{t('packages.discount', { p: p.saving_percent })}</Badge>}
           </div>
-          <div className="package-actions">
-            <FavoriteButton type="package" id={p.id} />
-            <p className="muted small">{t('packages.soon')}</p>
+
+          <div className="pk-hero__info">
+            {p.event_type && <p className="fx-pkg__occasion">{pick(p.event_type)}</p>}
+            <h1 className="fx-title pk-title">{name}</h1>
+            <p className="pk-lead">{pick(p, 'description')}</p>
+            <ul className="pk-facts">
+              <li><strong>{p.items.length}</strong><span>{t('packages.factServices')}</span></li>
+              {p.guest_count && <li><strong>{p.guest_count}</strong><span>{t('packages.factGuests')}</span></li>}
+              {p.saving_percent > 0 && <li><strong>{p.saving_percent}%</strong><span>{t('packages.factDiscount')}</span></li>}
+            </ul>
+
+            <div className="pk-price">
+              <div className="pk-price__row"><span>{t('packages.was')}</span><s>{formatMoney(p.original_total, lang)}</s></div>
+              <div className="pk-price__row pk-price__row--now"><span>{t('packages.now')}</span><strong>{formatMoney(p.price, lang)}</strong></div>
+              {Number(p.saving) > 0 && <p className="pk-price__save">{t('packages.youSave', { amount: formatMoney(p.saving, lang) })}</p>}
+              <div className="pk-price__actions">
+                <a href="#pk-included" className="fx-btn fx-btn--primary fx-btn--lg pk-price__cta">{t('packages.exploreIncluded')}</a>
+                <FavoriteToggle type="package" id={p.id} name={name} />
+              </div>
+              <p className="pk-price__note">{t('packages.soon')}</p>
+            </div>
           </div>
         </div>
+
+        <section id="pk-included" className="pk-included" aria-labelledby="pk-included-title">
+          <h2 id="pk-included-title" className="fx-title fx-title--md">{t('packages.includes')}</h2>
+          <ul className="pk-items">
+            {p.items.map((item) => (
+              <li key={item.service.id} className="pk-item">
+                <div className="pk-item__media"><CardImage src={item.service.image} alt="" ratio={1} sizes="120px" /></div>
+                <div className="pk-item__body">
+                  <span className="pk-item__meta">{[pick(item.service.category), pick(item.service.provider)].filter(Boolean).join(' · ')}</span>
+                  <h3 className="pk-item__name"><Link to={`/services/${item.service.id}`} className="fx-card__link">{pick(item.service)}</Link></h3>
+                  <span className="pk-item__qty">× {item.quantity}</span>
+                </div>
+                <div className="pk-item__side">
+                  <Price amount={item.total} original={item.original_total} />
+                  <span className="pk-item__go" aria-hidden="true">{t('services.viewDetails')} <span className="fx-flip"><ArrowIcon size={14} /></span></span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
-
-      <h2 className="package-items-title">{t('packages.includes')}</h2>
-      <ul className="package-items">
-        {p.items.map((item) => (
-          <li key={item.service.id}>
-            <Link to={`/services/${item.service.id}`} className="package-item">
-              <div className="package-item__img"><Img src={item.service.image} ratio={1} sizes="120px" /></div>
-              <div>
-                <span className="faint small">{pick(item.service.category)} · {pick(item.service.provider)}</span>
-                <h3>{pick(item.service)}</h3>
-                <span className="muted small">× {item.quantity}</span>
-              </div>
-              <div className="package-item__price">
-                <s className="faint"><Money amount={item.original_total} /></s>
-                <strong><Money amount={item.total} /></strong>
-              </div>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
+    </div>
   )
 }
