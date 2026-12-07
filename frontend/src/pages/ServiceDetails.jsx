@@ -52,9 +52,7 @@ export default function ServiceDetails() {
 
         <div className="sd-layout">
           <div className="sd-main">
-            <ServiceGallery images={s.images ?? []} name={name} />
-
-            {/* A. Overview */}
+            {/* A. Overview — above the gallery (2026-12-07) so the name, rating and provider show first */}
             <header className="sd-head">
               <div className="sd-head__badges">
                 {s.category && <Badge tone="blush">{pick(s.category, 'name')}</Badge>}
@@ -75,6 +73,9 @@ export default function ServiceDetails() {
                 </div>
               )}
             </header>
+
+            <ServiceGallery images={s.images ?? []} name={name} />
+
 
             <section className="sd-section" aria-labelledby="sd-about">
               <h2 id="sd-about" className="sd-section__title">{t('detail.about')}</h2>

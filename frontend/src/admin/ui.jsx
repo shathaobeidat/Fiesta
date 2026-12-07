@@ -23,6 +23,15 @@ const P = {
   reviews: '<path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  more: '<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>',
+  collapse: '<path d="M11 17 6 12l5-5M18 17l-5-5 5-5"/>',
+  expand: '<path d="m13 17 5-5-5-5M6 17l5-5-5-5"/>',
+  coins: '<ellipse cx="9" cy="7" rx="6" ry="3"/><path d="M3 7v5c0 1.7 2.7 3 6 3s6-1.3 6-3V7"/><path d="M9 15v3c0 1.7 2.7 3 6 3s6-1.3 6-3v-5c0-1.6-2.4-2.9-5.5-3"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  percent: '<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
+  send: '<path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4z"/>',
+  refund: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
@@ -105,6 +114,110 @@ export function Stars({ rating }) {
 }
 export const Skeleton = ({ w = '', style }) => <span className={`skeleton ${w}`} style={style} />
 
+/**
+ * Account / item status toggle, shared by every page (2026-12-05).
+ * `active` is the record's CURRENT state: an active record shows the red "Disable" action,
+ * an inactive one the green "Activate" action. Behaviour stays with the caller's onClick.
+ */
+export const STATUS_BUTTON = { off: 'btn-status btn-status--off', on: 'btn-status btn-status--on' }
+export function StatusButton({ active, onClick, small = true, offLabel = 'Disable', onLabel = 'Activate', name }) {
+  return (
+    <button className={`btn ${small ? 'btn-sm' : ''} ${active ? STATUS_BUTTON.off : STATUS_BUTTON.on}`} type="button" onClick={onClick}>
+      <Icon name={active ? 'ban' : 'check'} />
+      {active ? offLabel : onLabel}
+      {name && <span className="sr-only"> {name}</span>}
+    </button>
+  )
+}
+
+/**
+ * Independent KPI card: icon, label, value, supporting text, optional link or click-to-filter.
+ * tone picks the pastel icon background: rose | gold | lavender | sage | blue.
+ */
+export function StatCard({ icon, tone = 'rose', label, value, meta, tip, link, onClick, pressed, loading }) {
+  const body = (
+    <>
+      <div className="stat-card__top">
+        <span className={`stat-card__icon tone-${tone}`} aria-hidden="true"><Icon name={icon} /></span>
+        <span className="stat-card__label">{label}{tip && <span className="info-tip" title={tip}><Icon name="info" /><span className="sr-only">{tip}</span></span>}</span>
+      </div>
+      {loading ? <Skeleton w="w-60" style={{ height: 34, margin: '4px 0' }} /> : <strong className="stat-card__value">{value}</strong>}
+      {meta && <span className="stat-card__meta">{meta}</span>}
+      {link}
+    </>
+  )
+  return onClick
+    ? <button type="button" className={`stat-card is-button${pressed ? ' is-pressed' : ''}`} aria-pressed={!!pressed} onClick={onClick}>{body}</button>
+    : <div className="stat-card">{body}</div>
+}
+
+/**
+ * Compact "⋯" actions menu for table rows (keeps risky actions out of every row's face).
+ * items: [{ label, icon, onClick, danger }]. Rendered with fixed positioning so table scroll areas can't clip it.
+ */
+export function ActionMenu({ label, items }) {
+  const [open, setOpen] = useState(null) // null | { top, left }
+  const btnRef = useRef(null)
+  const menuRef = useRef(null)
+  const visible = items.filter(Boolean)
+  useEffect(() => {
+    if (!open) return undefined
+    menuRef.current?.querySelector('button')?.focus()
+    const close = (e) => { if (!menuRef.current?.contains(e.target) && !btnRef.current?.contains(e.target)) setOpen(null) }
+    const onKey = (e) => {
+      if (e.key === 'Escape') { setOpen(null); btnRef.current?.focus() }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        const list = [...menuRef.current.querySelectorAll('button')]
+        const i = list.indexOf(document.activeElement)
+        list[(i + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length]?.focus()
+      }
+    }
+    const onScroll = () => setOpen(null)
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', onScroll, true)
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', onKey); window.removeEventListener('scroll', onScroll, true) }
+  }, [open])
+  if (!visible.length) return null
+  const toggle = (e) => {
+    e.stopPropagation()
+    if (open) return setOpen(null)
+    const r = btnRef.current.getBoundingClientRect()
+    const height = visible.length * 42 + 12
+    const top = r.bottom + height + 8 > window.innerHeight ? r.top - height - 6 : r.bottom + 6
+    setOpen({ top, right: Math.max(8, window.innerWidth - r.right) })
+  }
+  return (
+    <>
+      <button ref={btnRef} type="button" className="action-trigger" aria-haspopup="menu" aria-expanded={!!open} aria-label={label} title={label} onClick={toggle}>
+        <Icon name="more" />
+      </button>
+      {open && (
+        <div ref={menuRef} className="action-menu" role="menu" style={{ top: open.top, right: open.right }} onClick={(e) => e.stopPropagation()}>
+          {visible.map((item) => (
+            <button key={item.label} type="button" role="menuitem" className={item.danger ? 'is-danger' : ''} onClick={() => { setOpen(null); item.onClick() }}>
+              {item.icon && <Icon name={item.icon} />}{item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
+/** Toolbar end: the result count and a Clear filters action when filters are active. */
+export function ToolbarEnd({ list, filtered, onClear, children }) {
+  const total = list?.meta?.total
+  return (
+    <div className="toolbar-end">
+      {typeof total === 'number' && !list.loading && <span className="toolbar-count" aria-live="polite">{fmt.integer(total)} result{total === 1 ? '' : 's'}</span>}
+      {filtered && <button type="button" className="btn btn-sm btn-ghost" onClick={onClear}>Clear filters</button>}
+      {children}
+    </div>
+  )
+}
+
 // ---------------------------------------------------------------- session
 const Session = createContext(null)
 export const useAdmin = () => useContext(Session)
@@ -179,6 +292,11 @@ function Overlay({ onClose, labelledBy, children }) {
   closeRef.current = onClose
   useEffect(() => {
     const previous = document.activeElement
+    // Locking the page scroll removes the scrollbar; pad the body by its width so nothing shifts.
+    if (!document.querySelector('.fa .overlay ~ .overlay, .fa .overlay + .overlay')) {
+      const gap = window.innerWidth - document.documentElement.clientWidth
+      if (gap > 0) document.body.style.paddingRight = `${gap}px`
+    }
     document.body.style.overflow = 'hidden'
     requestAnimationFrame(() => setOpen(true))
     const dialog = ref.current.firstElementChild
@@ -197,7 +315,7 @@ function Overlay({ onClose, labelledBy, children }) {
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
-      if (document.querySelectorAll('.fa .overlay').length <= 1) document.body.style.overflow = ''
+      if (document.querySelectorAll('.fa .overlay').length <= 1) { document.body.style.overflow = ''; document.body.style.paddingRight = '' }
       previous?.focus?.()
     }
   }, [])
@@ -513,6 +631,18 @@ export function Shell({ children }) {
   const [navOpen, setNavOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
+  // Collapsible sidebar (icons only, with tooltips). The choice is remembered; tablets start collapsed.
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      const saved = localStorage.getItem('fiesta.admin.sidebar')
+      if (saved) return saved === 'collapsed'
+    } catch { /* storage unavailable */ }
+    return window.innerWidth < 1200
+  })
+  const toggleCollapsed = () => setCollapsed((c) => {
+    try { localStorage.setItem('fiesta.admin.sidebar', c ? 'expanded' : 'collapsed') } catch { /* storage unavailable */ }
+    return !c
+  })
 
   useEffect(() => { setNavOpen(false); setMenuOpen(false) }, [location.pathname])
   useEffect(() => { document.title = `${title} · Fiesta Admin` }, [title])
@@ -531,8 +661,8 @@ export function Shell({ children }) {
     const n = item.badge ? Number(meta?.[item.badge] || 0) : 0
     return (
       <li key={item.key}>
-        <NavLink className="nav-link" to={`/admin/${item.key}`}>
-          <Icon name={item.key} /><span>{item.text}</span>
+        <NavLink className="nav-link" to={`/admin/${item.key}`} data-tip={item.text} aria-label={collapsed ? item.text : undefined}>
+          <Icon name={item.key} /><span className="nav-text">{item.text}</span>
           {n > 0 && <span className="nav-badge" aria-label={`${n} pending`}>{n > 99 ? '99+' : n}</span>}
         </NavLink>
       </li>
@@ -540,13 +670,22 @@ export function Shell({ children }) {
   }
 
   return (
-    <div className="app">
+    <div className={`app${collapsed ? ' is-collapsed' : ''}`}>
       <aside className={`sidebar${navOpen ? ' is-open' : ''}`} id="sidebar">
-        <Link className="brand" to="/admin/dashboard" aria-label="Fiesta admin home"><Logo variant="header" to={null} /></Link>
+        <Link className="brand" to="/admin/dashboard" aria-label="Fiesta admin home">
+          <Logo variant="header" to={null} />
+          <span className="brand-mono" aria-hidden="true">F</span>
+          <span className="brand-portal">Admin portal</span>
+        </Link>
         <nav className="nav" aria-label="Main navigation">
           {NAV.map((g) => <div key={g.label}><div className="nav-group-label">{g.label}</div><ul>{g.items.map(link)}</ul></div>)}
         </nav>
-        <div className="nav-foot"><ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{link({ key: 'settings', text: 'Profile' })}</ul></div>
+        <div className="nav-foot">
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{link({ key: 'settings', text: 'Profile' })}</ul>
+          <button type="button" className="nav-collapse" onClick={toggleCollapsed} aria-pressed={collapsed} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} data-tip={collapsed ? 'Expand sidebar' : undefined}>
+            <Icon name={collapsed ? 'expand' : 'collapse'} /><span className="nav-text">Collapse sidebar</span>
+          </button>
+        </div>
       </aside>
       {navOpen && <div className="scrim is-visible" onClick={() => setNavOpen(false)} />}
       <div className="main">

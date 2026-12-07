@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../../lib/api.js'
 import { useApi } from '../../lib/useApi.js'
 import {
-  DateRangeField, Drawer, ErrorState, Icon, ListTable, Modal, Money, SearchField, SelectField, Stage, TX_TYPES,
+  DateRangeField, Drawer, ErrorState, Icon, ListTable, Modal, Money, SearchField, SelectField, Stage, StatCard, TX_TYPES, ToolbarEnd,
   chips, errorMessage, fmt, isoDate, useAdmin, useFilters, useFormErrors, useList, useToast,
 } from '../ui.jsx'
 
@@ -36,7 +36,8 @@ export function OrderDrawer({ id, reference, onClose }) {
               <div><span>Paid</span><strong>{data.order.paid_at ? fmt.dateTime(data.order.paid_at) : 'Not paid'}</strong></div>
               <div><span>Booking total</span><strong><Money value={data.order.total_amount} /></strong></div>
             </div>
-            <section className="detail-section" style={{ marginTop: 24 }}>
+            <div className="detail-grid" style={{ marginTop: 28 }}>
+            <section className="detail-section">
               <h3>Customer</h3>
               <dl className="dl">
                 <dt>Name</dt><dd>{data.customer.name || '—'}</dd>
@@ -53,6 +54,7 @@ export function OrderDrawer({ id, reference, onClose }) {
                 <dt>Location</dt><dd>{data.event.map_url ? <a href={data.event.map_url} target="_blank" rel="noreferrer">Open in Google Maps</a> : 'Not pinned'}</dd>
               </dl>
             </section>
+            </div>
             <section className="detail-section">
               <h3>Customer payment</h3>
               <div className="suborder">
@@ -142,6 +144,7 @@ export function Orders() {
           <SelectField id="f-payment" label="Payment status" value={f.payment_status} onChange={(v) => set({ payment_status: v })} options={PAYMENT_OPTIONS} />
           <SelectField id="f-fulfillment" label="Fulfillment status" value={f.fulfillment_status} onChange={(v) => set({ fulfillment_status: v })} options={STAGE_OPTIONS} />
           <DateRangeField id="f" label="Order date" fromTitle="Placed from" toTitle="Placed to" from={f.date_from} to={f.date_to} onChange={set} />
+          <ToolbarEnd list={list} filtered={filtered} onClear={() => set({ search: '', payment_status: '', fulfillment_status: '', date_from: '', date_to: '' })} />
         </form>
         <ListTable
           list={list}
@@ -185,20 +188,21 @@ export function Payments() {
 
   return (
     <>
+      {/* Independent totals (2026-12-07). They follow the filters below; select one to switch type. */}
+      <section className="stat-grid" aria-label="Totals for these filters">
+        <StatCard icon="payments" tone="rose" label="Customer payments" loading={!list.response} pressed={f.type === 'customer_payment'} onClick={() => set({ type: 'customer_payment' })}
+          value={fmt.moneyText(totals.customer_payment, currency)} meta={f.status ? `Status: ${fmt.label(f.status)}` : 'All statuses except failed (includes unpaid checkouts)'} />
+        <StatCard icon="refund" tone="lavender" label="Refunds" loading={!list.response} pressed={f.type === 'refund'} onClick={() => set({ type: 'refund' })}
+          value={fmt.moneyText(totals.refund, currency)} meta="Returned to the customer's card" />
+        <StatCard icon="coins" tone="sage" label="Net collected" loading={!list.response}
+          value={fmt.moneyText(Number(totals.customer_payment || 0) - Number(totals.refund || 0), currency)} meta="Customer payments minus refunds, same filters" />
+      </section>
       <section className="panel">
-        <div className="totals" role="group" aria-label="Totals by type (select to filter)">
-          {[['customer_payment', 'Customer payments'], ['refund', 'Refunds']].map(([type, text]) => (
-            <button key={type} className="total-cell" type="button" aria-pressed={f.type === type} onClick={() => set({ type })}>
-              <span>{text}</span><strong>{list.response ? fmt.moneyText(totals[type], currency) : '—'}</strong>
-            </button>
-          ))}
-          <div className="total-cell" aria-live="polite"><span>Net collected</span><strong>{list.response ? fmt.moneyText(Number(totals.customer_payment || 0) - Number(totals.refund || 0), currency) : '—'}</strong></div>
-        </div>
-        <p className="hint" style={{ padding: '8px 18px', borderBottom: '1px solid var(--line)', background: 'var(--surface-2)' }}>Totals follow the filters below. Payments are taken through Stripe (test mode); refunds go back to the customer&apos;s card. Select a total to switch between payments and refunds.</p>
         <form className="toolbar" role="search" aria-label="Filter payments" onSubmit={(e) => e.preventDefault()}>
           <SearchField id="f-search" label="Search payments" placeholder="Search reference, order or vendor" value={f.search} onChange={(search) => set({ search })} />
           <SelectField id="f-status" label="Status" value={f.status} onChange={(status) => set({ status })} options={[['', 'Any status'], ['paid', 'Paid'], ['pending', 'Pending'], ['failed', 'Failed']]} />
           <DateRangeField id="f" label="Payment date" from={f.date_from} to={f.date_to} onChange={set} />
+          <ToolbarEnd list={list} filtered={filtered} onClear={() => set({ search: '', date_from: '', date_to: '' })} />
         </form>
         <ListTable
           list={list}
@@ -293,6 +297,15 @@ function PayoutModal({ tx, onClose, onDone }) {
   )
 }
 
+const FIN_ICONS = { customer_payment: ['payments', 'rose'], platform_commission: ['percent', 'lavender'], vendor_earning: ['vendors', 'sage'], vendor_payout: ['send', 'gold'] }
+/* What each total contains when no status filter is set (failed transactions are left out). */
+const FIN_META = {
+  customer_payment: 'Includes pending checkout attempts; filter by Paid for money received',
+  platform_commission: 'Pending until the booking is completed, then available',
+  vendor_earning: 'Owed to vendors: pending, then available after completion',
+  vendor_payout: 'Recorded payouts, pending and paid',
+}
+
 export function Finance() {
   const { currency } = useAdmin()
   const [f, set] = useFilters()
@@ -306,21 +319,24 @@ export function Finance() {
 
   return (
     <>
+      {/* Independent financial totals (2026-12-07): same totals as before; select one to filter by its type. */}
+      <section className="stat-grid stat-grid--4" aria-label="Totals by transaction type (select to filter)">
+        {CELLS.map(([type, text]) => (
+          <StatCard key={type} icon={FIN_ICONS[type][0]} tone={FIN_ICONS[type][1]} label={text} loading={!list.response}
+            pressed={f.type === type} onClick={() => set({ type: f.type === type ? '' : type })}
+            value={fmt.moneyText(totals[type], currency)}
+            meta={f.status ? `Status: ${fmt.label(f.status)}` : FIN_META[type]} />
+        ))}
+      </section>
+      <p className="hint fin-hint">Totals follow the filters below and leave out failed transactions unless you filter by status. Select a total to show only that type.</p>
       <section className="panel">
-        <div className="totals" role="group" aria-label="Totals by transaction type (select to filter)">
-          {CELLS.map(([type, text]) => (
-            <button key={type} className="total-cell" type="button" aria-pressed={f.type === type} onClick={() => set({ type: f.type === type ? '' : type })}>
-              <span>{text}</span><strong>{list.response ? fmt.moneyText(totals[type], currency) : '—'}</strong>
-            </button>
-          ))}
-        </div>
-        <p className="hint" style={{ padding: '8px 18px', borderBottom: '1px solid var(--line)', background: 'var(--surface-2)' }}>Totals follow the filters below and leave out failed transactions unless you filter by status. Select a total to show only that type.</p>
         <form className="toolbar" role="search" aria-label="Filter transactions" onSubmit={(e) => e.preventDefault()}>
           <SearchField id="f-search" label="Search transactions" placeholder="Search reference, order or vendor" value={f.search} onChange={(search) => set({ search })} />
           <SelectField id="f-type" label="Type" value={f.type} onChange={(type) => set({ type })} options={[['', 'All types'], ...CELLS, ['refund', 'Refunds']]} />
           <SelectField id="f-status" label="Status" value={f.status} onChange={(status) => set({ status })} options={[['', 'Any status'], ['pending', 'Pending'], ['available', 'Available'], ['paid', 'Paid'], ['failed', 'Failed']]} />
           <SelectField id="f-vendor" label="Vendor" value={f.vendor_id} onChange={(vendor_id) => set({ vendor_id })} options={[['', 'All vendors'], ...(vendors.data?.data ?? []).map((x) => [String(x.id), x.label])]} />
           <DateRangeField id="f" label="Transaction date" from={f.date_from} to={f.date_to} onChange={set} />
+          <ToolbarEnd list={list} filtered={filtered} onClear={() => set({ search: '', type: '', status: '', vendor_id: '', date_from: '', date_to: '' })} />
         </form>
         <ListTable
           list={list}

@@ -35,7 +35,7 @@ export function ServiceTile({ service, to, description, actions, showFavorite = 
   return (
     <Wrapper to={to} className={`fx-card${editorial ? ' fx-card--editorial' : ''}${to ? ' fx-card--interactive' : ''}`}>
       <div className="fx-card__media">
-        <CardImage src={service.image} alt={name} ratio={editorial ? 4 / 5 : 4 / 3} sizes="(max-width: 559px) 100vw, (max-width: 899px) 50vw, (max-width: 1359px) 33vw, 25vw" />
+        <CardImage src={service.image} alt={name} ratio={4 / 3} sizes="(max-width: 559px) 100vw, (max-width: 899px) 50vw, (max-width: 1179px) 33vw, 25vw" />
         {service.category && <Badge tone="blush">{pick(service.category, 'name')}</Badge>}
         {showFavorite && <FavoriteToggle type="service" id={service.id} name={name} />}
       </div>

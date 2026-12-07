@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../../lib/api.js'
 import {
-  DateRangeField, Drawer, Icon, ListTable, SearchField, SelectField, Stars,
+  ActionMenu, DateRangeField, Drawer, Icon, ListTable, SearchField, SelectField, Stars, ToolbarEnd,
   chips, fmt, useAdmin, useConfirm, useFilters, useFormErrors, useList, useToast,
 } from '../ui.jsx'
 
@@ -44,6 +44,7 @@ export function Reviews() {
           <SelectField id="f-rating" label="Rating" value={f.rating} onChange={(rating) => set({ rating })} options={[['', 'Any rating'], ['5', '5 stars'], ['4', '4 stars'], ['3', '3 stars'], ['2', '2 stars'], ['1', '1 star']]} />
           <SelectField id="f-visibility" label="Visibility" value={f.visibility} onChange={(visibility) => set({ visibility })} options={[['visible', 'Visible reviews'], ['hidden', 'Hidden reviews'], ['all', 'All reviews']]} />
           <DateRangeField id="f" label="Review date" from={f.date_from} to={f.date_to} onChange={set} />
+          <ToolbarEnd list={list} filtered={filtered} onClear={() => set({ search: '', rating: '', date_from: '', date_to: '' })} />
         </form>
         <ListTable
           list={list}
@@ -58,7 +59,14 @@ export function Reviews() {
               <td><Stars rating={r.rating} /></td>
               <td className="hide-sm"><div className="clamp-2">{r.comment || <span className="muted">No written review</span>}</div></td>
               <td className="hide-sm nowrap">{fmt.date(r.created_at)}</td>
-              <td className="actions">{actionButton(r)}</td>
+              <td className="actions">
+                <ActionMenu label={`Actions for the review by ${r.customer.name}`} items={[
+                  { label: 'View review', icon: 'eye', onClick: () => setOpen(r) },
+                  r.is_hidden
+                    ? { label: 'Restore review', icon: 'eye', onClick: () => act(r) }
+                    : { label: 'Hide review', icon: 'eyeOff', danger: true, onClick: () => act(r) },
+                ]} />
+              </td>
             </>
           )}
           onRowClick={(r) => setOpen(r)}
@@ -147,7 +155,10 @@ export function Settings() {
       </div>
       <div>
         <section className="panel settings-card" role="tabpanel" hidden={section !== 'profile'}>
-          <div className="panel-head"><div><h2>Admin profile</h2><p>Your name and contact details as shown to other admins.</p></div></div>
+          <div className="panel-head profile-head">
+            <span className="profile-avatar" aria-hidden="true">{fmt.initials(admin.name)}</span>
+            <div><h2>Admin profile</h2><p>Your name and contact details as shown to other admins.</p></div>
+          </div>
           <div className="panel-body">
             <form noValidate onSubmit={saveProfile} onReset={(e) => { e.preventDefault(); setP({ name: admin.name || '', email: admin.email || '', phone: admin.phone || '' }) }}>
               <div className="field-row">

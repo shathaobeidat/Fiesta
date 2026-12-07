@@ -34,7 +34,18 @@ return [
         'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
     ],
 
-    // AI Planner (Claude). The key stays on the server and never reaches the browser.
+    // AI Planner. FIESTA_AI_PROVIDER picks the AI: "gemini" (Google, has a free tier; default since 2026-12-07)
+    // or "anthropic" (Claude). Keys stay on the server and never reach the browser.
+    'planner_ai' => [
+        'provider' => env('FIESTA_AI_PROVIDER', 'gemini'),
+    ],
+
+    'gemini' => [
+        'key' => env('GEMINI_API_KEY'),
+        'model' => env('FIESTA_GEMINI_MODEL', 'gemini-2.5-flash'),
+        'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
+    ],
+
     'anthropic' => [
         'key' => env('ANTHROPIC_API_KEY'),
         'model' => env('FIESTA_AI_MODEL', 'claude-opus-5-5'),

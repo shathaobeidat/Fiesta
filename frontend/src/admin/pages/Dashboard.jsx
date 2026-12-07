@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import '../vendor/chart.umd.js' // Chart.js 4.4.7, the same copy the previous admin used (sets window.Chart)
 import { api } from '../../lib/api.js'
-import { ErrorState, EmptyState, Icon, Money, Skeleton, STAGES, STAGE_LABELS, Stage, chips, errorMessage, fmt, isoDate, useAdmin, useFilters } from '../ui.jsx'
+import { ErrorState, EmptyState, Icon, Money, Skeleton, STAGES, STAGE_LABELS, Stage, StatCard, chips, errorMessage, fmt, isoDate, useAdmin, useFilters } from '../ui.jsx'
 import { OrderDrawer } from './Money.jsx'
 
 /* Dashboard — same KPIs, charts, date ranges and recent orders as the previous admin (dashboard.js). */
@@ -17,8 +17,8 @@ function baseOptions(color) {
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: color('--ink'), titleColor: '#fff', bodyColor: '#F1E4DC', padding: 10, cornerRadius: 6,
-        titleFont: { family: FONT, weight: '600', size: 12.5 }, bodyFont: { family: FONT, size: 12.5 }, displayColors: false,
+        backgroundColor: color('--ink'), titleColor: '#fff', bodyColor: '#F1E4DC', padding: 12, cornerRadius: 8,
+        titleFont: { family: FONT, weight: '600', size: 13.5 }, bodyFont: { family: FONT, size: 13.5 }, displayColors: false,
       },
     },
   }
@@ -86,8 +86,8 @@ export default function Dashboard() {
     gradient.addColorStop(1, 'rgba(164, 90, 107, 0)')
     const options = baseOptions(color)
     options.scales = {
-      x: { grid: { display: false }, border: { color: color('--line') }, ticks: { color: color('--ink-3'), font: { family: FONT, size: 11.5 }, maxRotation: 0, autoSkipPadding: 18, callback: (v, i) => formatBucket(labels[i]) } },
-      y: { beginAtZero: true, grid: { color: color('--line') }, border: { display: false }, ticks: { color: color('--ink-3'), font: { family: FONT, size: 11.5 }, maxTicksLimit: 5, callback: (v) => fmt.compact(v) }, title: { display: true, text: currency, color: color('--ink-3'), font: { family: FONT, size: 11 } } },
+      x: { grid: { display: false }, border: { color: color('--line') }, ticks: { color: color('--ink-3'), font: { family: FONT, size: 12.5 }, maxRotation: 0, autoSkipPadding: 18, callback: (v, i) => formatBucket(labels[i]) } },
+      y: { beginAtZero: true, grid: { color: color('--line') }, border: { display: false }, ticks: { color: color('--ink-3'), font: { family: FONT, size: 12.5 }, maxTicksLimit: 5, callback: (v) => `${fmt.compact(v)}` }, title: { display: true, text: currency, color: color('--ink-3'), font: { family: FONT, size: 12.5 } } },
     }
     options.plugins.tooltip.callbacks = {
       title: (items) => { const b = labels[items[0].dataIndex]; return hourly ? `${fmt.date(b.slice(0, 10))}, ${b.slice(11, 16)}` : fmt.date(b) },
@@ -96,7 +96,7 @@ export default function Dashboard() {
     }
     return {
       type: 'line',
-      data: { labels, datasets: [{ data: values, borderColor: color('--accent'), backgroundColor: gradient, fill: true, cubicInterpolationMode: 'monotone', borderWidth: 2, pointRadius: values.length > 40 ? 0 : 2.5, pointBackgroundColor: color('--accent'), pointHoverRadius: 5, pointHoverBackgroundColor: '#fff', pointHoverBorderWidth: 2 }] },
+      data: { labels, datasets: [{ data: values, borderColor: color('--accent'), backgroundColor: gradient, fill: true, cubicInterpolationMode: 'monotone', borderWidth: 2.5, pointRadius: values.length > 40 ? 0 : 3, pointBackgroundColor: color('--accent'), pointHoverRadius: 5, pointHoverBackgroundColor: '#fff', pointHoverBorderWidth: 2 }] },
       options,
     }
   }), [d])
@@ -109,13 +109,13 @@ export default function Dashboard() {
     options.indexAxis = 'y'
     options.interaction = { mode: 'nearest', intersect: true, axis: 'y' }
     options.scales = {
-      x: { beginAtZero: true, grid: { color: color('--line') }, border: { display: false }, ticks: { precision: 0, color: color('--ink-3'), font: { family: FONT, size: 11.5 } }, title: { display: true, text: 'Bookings', color: color('--ink-3'), font: { family: FONT, size: 11 } } },
-      y: { grid: { display: false }, border: { color: color('--line') }, ticks: { color: color('--ink-2'), font: { family: FONT, size: 12.5, weight: '500' } } },
+      x: { beginAtZero: true, grid: { color: color('--line') }, border: { display: false }, ticks: { precision: 0, color: color('--ink-3'), font: { family: FONT, size: 12.5 } }, title: { display: true, text: 'Bookings', color: color('--ink-3'), font: { family: FONT, size: 12.5 } } },
+      y: { grid: { display: false }, border: { color: color('--line') }, ticks: { color: color('--ink-2'), font: { family: FONT, size: 13.5, weight: '500' } } },
     }
     options.plugins.tooltip.callbacks = { label: (item) => `${item.raw} booking${item.raw === 1 ? '' : 's'} (${total ? Math.round((item.raw / total) * 100) : 0}%)` }
     return {
       type: 'bar',
-      data: { labels: rows.map((r) => STAGE_LABELS[r.status]), datasets: [{ data: rows.map((r) => r.count), backgroundColor: STAGES.map((_, i) => color(`--stage-${i + 1}`)), borderRadius: 3, barThickness: 22 }] },
+      data: { labels: rows.map((r) => STAGE_LABELS[r.status]), datasets: [{ data: rows.map((r) => r.count), backgroundColor: STAGES.map((_, i) => color(`--stage-${i + 1}`)), borderRadius: 6, barThickness: 22 }] },
       options,
     }
   }), [d])
@@ -132,7 +132,6 @@ export default function Dashboard() {
       delta = <><span className={`delta ${cls}`} title="Compared with the previous period of the same length">{cls === 'up' ? '↑' : cls === 'down' ? '↓' : '→'} {Math.abs(change).toFixed(1)}%</span> vs previous period</>
     } else if (current > 0) delta = 'No sales in the previous period'
   }
-  const tip = (text) => <span className="info-tip" title={text}><Icon name="info" /><span className="sr-only">{text}</span></span>
   const periodLabel = d && (d.period.from === d.period.to ? fmt.date(d.period.from) : `${fmt.date(d.period.from)} – ${fmt.date(d.period.to)}`)
 
   const pickRange = (r) => {
@@ -157,7 +156,7 @@ export default function Dashboard() {
   }
 
   return (
-    <div ref={rootRef}>
+    <div ref={rootRef} className="page-stack dashboard-content">
       <div className="dash-head">
         <p className="period" aria-live="polite">{periodLabel ? <>Showing <strong>{periodLabel}</strong></> : ' '}</p>
         <div className="dash-controls">
@@ -179,30 +178,30 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <section className="kpis" aria-label="Key metrics" aria-busy={state.loading}>
-        {state.error ? <div style={{ gridColumn: '1/-1' }}><ErrorState message={errorMessage(state.error)} onRetry={() => setTick((t) => t + 1)} /></div> : !d ? (
-          ['Paid sales', 'Bookings needing follow-up', 'Vendor applications'].map((label, i) => (
-            <div className="kpi" key={label}><span className="kpi-label">{label}</span><Skeleton w={i ? 'w-40' : 'w-60'} style={{ height: 30, margin: '6px 0' }} /><Skeleton w="w-80" /></div>
-          ))
-        ) : (
+      {/* Independent KPI cards (2026-12-07): same metrics and values from /api/admin/dashboard. */}
+      <section className="stat-grid" aria-label="Key metrics" aria-busy={state.loading}>
+        {state.error ? <div style={{ gridColumn: '1/-1' }}><ErrorState message={errorMessage(state.error)} onRetry={() => setTick((t) => t + 1)} /></div> : (
           <>
-            <div className="kpi">
-              <span className="kpi-label">Paid sales {tip('Sum of paid booking totals in the selected period. Each payment is counted once.')}</span>
-              <span className="kpi-value"><span className="cur">{currency}</span>{fmt.number(sales.amount)}</span>
-              <span className="kpi-meta">{fmt.integer(sales.checkouts)} paid checkout{sales.checkouts === 1 ? '' : 's'}{delta && <> · {delta}</>}</span>
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">Bookings needing follow-up {tip('Paid bookings that are not completed yet (not started, preparing, ready or in progress). Current total, not limited to the selected period.')}</span>
-              <span className="kpi-value">{fmt.integer(d.cards.orders_needing_follow_up)}</span>
-              <span className="kpi-meta">Paid bookings in progress</span>
-              <Link className="kpi-link" to="/admin/orders?payment_status=paid">Monitor orders <Icon name="arrowRight" /></Link>
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">Vendor applications {tip('Vendor accounts waiting for approval.')}</span>
-              <span className="kpi-value">{fmt.integer(d.cards.pending_vendor_applications)}</span>
-              <span className="kpi-meta">{d.cards.pending_vendor_applications ? 'Awaiting your review' : 'No applications waiting'}</span>
-              <Link className="kpi-link" to="/admin/vendors">Review applications <Icon name="arrowRight" /></Link>
-            </div>
+            <StatCard
+              icon="coins" tone="rose" label="Paid sales" loading={!d}
+              tip="Sum of paid booking totals in the selected period. Each payment is counted once."
+              value={d && <><span className="cur">{currency}</span>{fmt.number(sales.amount)}</>}
+              meta={d && <>{fmt.integer(sales.checkouts)} paid checkout{sales.checkouts === 1 ? '' : 's'}{delta && <> · {delta}</>}</>}
+            />
+            <StatCard
+              icon="clock" tone="gold" label="Bookings needing follow-up" loading={!d}
+              tip="Paid bookings that are not completed yet (not started, preparing, ready or in progress). Current total, not limited to the selected period."
+              value={d && fmt.integer(d.cards.orders_needing_follow_up)}
+              meta="Paid bookings in progress"
+              link={<Link className="kpi-link" to="/admin/orders?payment_status=paid">Monitor orders <Icon name="arrowRight" /></Link>}
+            />
+            <StatCard
+              icon="vendors" tone="lavender" label="Vendor applications" loading={!d}
+              tip="Vendor accounts waiting for approval."
+              value={d && fmt.integer(d.cards.pending_vendor_applications)}
+              meta={d && (d.cards.pending_vendor_applications ? 'Awaiting your review' : 'No applications waiting')}
+              link={<Link className="kpi-link" to="/admin/vendors">Review applications <Icon name="arrowRight" /></Link>}
+            />
           </>
         )}
       </section>
@@ -231,7 +230,7 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="panel-body">
-            <div className="chart-box" style={{ height: 232 }}>
+            <div className="chart-box chart-box--compact">
               <canvas ref={stagesRef} role="img" aria-label="Bar chart of bookings by fulfillment status" />
               <div className="chart-empty" hidden={!d || total > 0}>No paid bookings in this period.</div>
             </div>

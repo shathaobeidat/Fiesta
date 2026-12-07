@@ -14,8 +14,8 @@
 
 /* Gallery */
 .sd-gallery { display: grid; gap: var(--fx-s3); }
-.sd-gallery--empty { aspect-ratio: 3 / 2; border-radius: var(--fx-radius); background: var(--fx-surface-soft); }
-.sd-gallery__main { position: relative; aspect-ratio: 3 / 2; border-radius: var(--fx-radius); overflow: hidden; background: var(--fx-surface-soft); }
+.sd-gallery--empty { aspect-ratio: 16 / 9; max-height: 56vh; border-radius: var(--fx-radius); background: var(--fx-surface-soft); }
+.sd-gallery__main { position: relative; aspect-ratio: 16 / 9; max-height: 56vh; width: 100%; border-radius: var(--fx-radius); overflow: hidden; background: var(--fx-surface-soft); }
 .sd-gallery__main:focus-visible { outline: 2px solid var(--fx-focus); outline-offset: 3px; }
 .sd-gallery__slide { position: absolute; inset: 0; opacity: 0; transition: opacity var(--fx-slow) var(--fx-ease); }
 .sd-gallery__slide.is-active { opacity: 1; }
@@ -144,7 +144,7 @@
   .sd-aside { position: static; box-shadow: none; }
   .sd-main { display: contents; }
   /* On small screens the buying panel comes right after the overview. */
-  .sd-gallery { order: 1; } .sd-head { order: 2; } .sd-aside { order: 3; } .sd-section { order: 4; }
+  .sd-head { order: 1; } .sd-gallery { order: 2; } .sd-aside { order: 3; } .sd-section { order: 4; } /* name first, then photos */
   .sd-gallery__main, .sd-gallery--empty { aspect-ratio: 4 / 3; }
 }
 @media (max-width: 640px) {

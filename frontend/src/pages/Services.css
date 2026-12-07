@@ -72,7 +72,9 @@
 :root[lang='ar'] .sv-more { text-transform: none; letter-spacing: 0; font-size: var(--fx-text-sm); }
 .fx-card--interactive:hover .sv-more { color: var(--fx-primary-ink); }
 .sv-skeleton { display: grid; gap: var(--fx-s3); }
-.sv-skeleton__img { aspect-ratio: 4 / 5; }
+.sv-skeleton__img { aspect-ratio: 4 / 3; }
+/* Four services per row from laptop widths (2026-12-07), so more of the catalogue is visible at once. */
+@media (min-width: 1180px) { .sv-page .fx-grid--dense, .fx-grid--dense.sv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .sv-empty { border-radius: var(--fx-radius-lg); background: var(--fx-surface-soft); }
 
 @media (max-width: 860px) {

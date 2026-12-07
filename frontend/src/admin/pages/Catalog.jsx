@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api } from '../../lib/api.js'
 import { useApi } from '../../lib/useApi.js'
 import {
-  Drawer, Icon, ListTable, Modal, Money, SearchField, SelectField, Stars,
+  ActionMenu, Drawer, Icon, ListTable, Modal, Money, SearchField, SelectField, Stars, STATUS_BUTTON, ToolbarEnd,
   chips, fmt, useConfirm, useFilters, useFormErrors, useList, useToast,
 } from '../ui.jsx'
 
@@ -68,7 +68,7 @@ function TaxonomyPanel({ id, cfg, hidden }) {
         : 'It will be available again when vendors set up services.',
       confirmLabel: deactivating ? 'Deactivate' : 'Activate',
       tone: deactivating ? 'danger' : 'success',
-      buttonClass: deactivating ? 'btn-danger' : 'btn-success',
+      buttonClass: deactivating ? STATUS_BUTTON.off : STATUS_BUTTON.on,
       action: async () => {
         const res = await api.patch(`/admin${cfg.endpoint}/${row.id}/status`, { is_active: !deactivating })
         toast(res.data.message)
@@ -82,7 +82,9 @@ function TaxonomyPanel({ id, cfg, hidden }) {
       <form className="toolbar" role="search" aria-label={`Filter ${cfg.plural}`} onSubmit={(e) => e.preventDefault()}>
         <SearchField id={`${cfg.prefix}search`} label={`Search ${cfg.plural}`} placeholder={`Search ${cfg.plural}`} value={f.search} onChange={(search) => set({ search })} />
         <SelectField id={`${cfg.prefix}status`} label="Status" value={f.status} onChange={(status) => set({ status })} options={[['', 'All statuses'], ['active', 'Active'], ['inactive', 'Inactive']]} />
-        <div className="toolbar-end"><button className="btn btn-primary" type="button" onClick={() => setEditing('new')}>New {cfg.singular}</button></div>
+        <ToolbarEnd list={list} filtered={filtered} onClear={() => set({ search: '', status: '' })}>
+          <button className="btn btn-primary" type="button" onClick={() => setEditing('new')}><Icon name="plus" />New {cfg.singular}</button>
+        </ToolbarEnd>
       </form>
       {!hidden && (
         <ListTable
@@ -98,10 +100,12 @@ function TaxonomyPanel({ id, cfg, hidden }) {
               <td>{chips.activeFlag(r.is_active)}</td>
               <td className="hide-sm nowrap">{fmt.date(r.updated_at)}</td>
               <td className="actions">
-                <div style={{ display: 'inline-flex', gap: 6 }}>
-                  <button className="btn btn-sm btn-ghost" type="button" onClick={() => setEditing(r)}><Icon name="edit" />Edit<span className="sr-only"> {r.name}</span></button>
-                  <button className={`btn btn-sm ${r.is_active ? 'btn-ghost' : 'btn-secondary'}`} type="button" onClick={() => toggle(r)}>{r.is_active ? 'Deactivate' : 'Activate'}<span className="sr-only"> {r.name}</span></button>
-                </div>
+                <ActionMenu label={`Actions for ${r.name}`} items={[
+                  { label: 'Edit', icon: 'edit', onClick: () => setEditing(r) },
+                  r.is_active
+                    ? { label: 'Deactivate', icon: 'ban', danger: true, onClick: () => toggle(r) }
+                    : { label: 'Activate', icon: 'check', onClick: () => toggle(r) },
+                ]} />
               </td>
             </>
           )}
@@ -155,6 +159,7 @@ export function Services() {
           <SelectField id="f-category" label="Category" value={f.category_id} onChange={(category_id) => set({ category_id })} options={[['', 'All categories'], ...(categories.data?.data ?? []).map((c) => [String(c.id), c.name])]} />
           <SelectField id="f-vendor" label="Vendor" value={f.vendor_id} onChange={(vendor_id) => set({ vendor_id })} options={[['', 'All vendors'], ...(vendors.data?.data ?? []).map((v) => [String(v.id), v.label])]} />
           <SelectField id="f-status" label="Status" value={f.status} onChange={(status) => set({ status })} options={[['', 'All statuses'], ['bookable', 'Bookable'], ['active', 'Active'], ['inactive', 'Inactive']]} />
+          <ToolbarEnd list={list} filtered={filtered} onClear={() => set({ search: '', category_id: '', vendor_id: '', status: '' })} />
         </form>
         <ListTable
           list={list}

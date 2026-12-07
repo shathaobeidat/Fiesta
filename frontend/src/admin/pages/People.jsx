@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api } from '../../lib/api.js'
 import { useApi } from '../../lib/useApi.js'
 import {
-  DateRangeField, Drawer, ErrorState, Icon, ListTable, Money, SearchField, SelectField, Stage,
+  ActionMenu, DateRangeField, Drawer, ErrorState, ListTable, Money, SearchField, SelectField, Stage, StatusButton, STATUS_BUTTON, ToolbarEnd,
   chips, errorMessage, fmt, useAdmin, useConfirm, useFilters, useList, useToast,
 } from '../ui.jsx'
 import { OrderDrawer } from './Money.jsx'
@@ -24,7 +24,7 @@ export function Customers() {
       text: disabling ? 'They will no longer be able to sign in or place orders. Their order history and reviews are kept.' : 'They will be able to sign in and place orders again.',
       confirmLabel: disabling ? 'Disable account' : 'Activate account',
       tone: disabling ? 'danger' : 'success',
-      buttonClass: disabling ? 'btn-danger' : 'btn-success',
+      buttonClass: disabling ? STATUS_BUTTON.off : STATUS_BUTTON.on,
       action: async () => {
         const res = await api.patch(`/admin/customers/${c.id}/status`, { is_active: !disabling })
         toast(res.data.message)
@@ -41,6 +41,7 @@ export function Customers() {
           <SearchField id="f-search" label="Search customers" placeholder="Search by name, email or phone" value={f.search} onChange={(search) => set({ search })} />
           <SelectField id="f-status" label="Account status" value={f.status} onChange={(status) => set({ status })} options={[['', 'All statuses'], ['active', 'Active'], ['disabled', 'Disabled']]} />
           <DateRangeField id="f" label="Registration date" fromTitle="Registered from" toTitle="Registered to" from={f.date_from} to={f.date_to} onChange={set} />
+          <ToolbarEnd list={list} filtered={filtered} onClear={() => set({ search: '', status: '', date_from: '', date_to: '' })} />
         </form>
         <ListTable
           list={list}
@@ -56,15 +57,18 @@ export function Customers() {
                   <div style={{ minWidth: 0 }}><div className="cell-main">{c.name}</div><div className="cell-sub show-sm">{c.email}</div></div>
                 </div>
               </td>
-              <td className="hide-sm">{c.email}</td>
+              <td className="hide-sm"><span className="cell-truncate" title={c.email}>{c.email}</span></td>
               <td className="hide-sm tabular">{c.phone || '—'}</td>
               <td className="hide-sm nowrap">{fmt.date(c.registered_at)}</td>
               <td className="num hide-sm">{fmt.integer(c.checkouts_count)}</td>
               <td>{chips.account(c.is_active)}</td>
               <td className="actions">
-                <button className={`btn btn-sm ${c.is_active ? 'btn-ghost' : 'btn-secondary'}`} type="button" onClick={() => toggleStatus(c)}>
-                  {c.is_active ? 'Disable' : 'Activate'}<span className="sr-only"> {c.name}</span>
-                </button>
+                <ActionMenu label={`Actions for ${c.name}`} items={[
+                  { label: 'View details', icon: 'eye', onClick: () => setOpenId(c.id) },
+                  c.is_active
+                    ? { label: 'Disable account', icon: 'ban', danger: true, onClick: () => toggleStatus(c) }
+                    : { label: 'Activate account', icon: 'check', onClick: () => toggleStatus(c) },
+                ]} />
               </td>
             </>
           )}
@@ -95,9 +99,7 @@ function CustomerDrawer({ id, onClose, onToggle }) {
         title={c?.name ?? 'Loading…'}
         chipsEl={c && chips.account(c.is_active)}
         foot={c && (
-          <button className={`btn ${c.is_active ? 'btn-danger' : 'btn-success'}`} type="button" onClick={() => onToggle(c, res.reload)}>
-            <Icon name={c.is_active ? 'ban' : 'check'} /> {c.is_active ? 'Disable account' : 'Activate account'}
-          </button>
+          <StatusButton active={c.is_active} small={false} offLabel="Disable account" onLabel="Activate account" onClick={() => onToggle(c, res.reload)} />
         )}
       >
         {res.error ? <ErrorState message={errorMessage(res.error)} onRetry={res.reload} /> : c && (
@@ -170,8 +172,8 @@ export function Vendors() {
   const ACTIONS = {
     approve: (v) => ({ title: `Approve ${v.business_name || v.account_holder}?`, text: 'The vendor will be able to publish services and receive orders on Fiesta.', confirmLabel: 'Approve vendor', tone: 'success', buttonClass: 'btn-success', request: () => api.patch(`/admin/vendors/${v.id}/approval`, { approval_status: 'approved' }) }),
     reject: (v) => ({ title: `Reject ${v.business_name || v.account_holder}?`, text: 'The application will move to Rejected applications. You can still approve it later if needed.', confirmLabel: 'Reject application', tone: 'danger', buttonClass: 'btn-danger', request: () => api.patch(`/admin/vendors/${v.id}/approval`, { approval_status: 'rejected' }) }),
-    disable: (v) => ({ title: `Disable ${v.business_name || v.account_holder}?`, text: 'The vendor will not be able to sign in or receive new orders. Existing orders, earnings and reviews are kept.', confirmLabel: 'Disable vendor', tone: 'danger', buttonClass: 'btn-danger', request: () => api.patch(`/admin/vendors/${v.id}/status`, { is_active: false }) }),
-    reactivate: (v) => ({ title: `Reactivate ${v.business_name || v.account_holder}?`, text: 'The vendor will be able to sign in and receive orders again.', confirmLabel: 'Reactivate vendor', tone: 'success', buttonClass: 'btn-success', request: () => api.patch(`/admin/vendors/${v.id}/status`, { is_active: true }) }),
+    disable: (v) => ({ title: `Disable ${v.business_name || v.account_holder}?`, text: 'The vendor will not be able to sign in or receive new orders. Existing orders, earnings and reviews are kept.', confirmLabel: 'Disable vendor', tone: 'danger', buttonClass: STATUS_BUTTON.off, request: () => api.patch(`/admin/vendors/${v.id}/status`, { is_active: false }) }),
+    reactivate: (v) => ({ title: `Reactivate ${v.business_name || v.account_holder}?`, text: 'The vendor will be able to sign in and receive orders again.', confirmLabel: 'Reactivate vendor', tone: 'success', buttonClass: STATUS_BUTTON.on, request: () => api.patch(`/admin/vendors/${v.id}/status`, { is_active: true }) }),
   }
   const run = (name, v, after) => {
     const cfg = ACTIONS[name](v)
@@ -198,9 +200,7 @@ export function Vendors() {
       )
     }
     if (v.approval_status === 'rejected') return <button className={`btn ${sm} btn-secondary`} type="button" onClick={() => run('approve', v, after)}>{label('Approve instead')}</button>
-    return v.is_active
-      ? <button className={`btn ${sm} btn-ghost`} type="button" onClick={() => run('disable', v, after)}>{label('Disable')}</button>
-      : <button className={`btn ${sm} btn-secondary`} type="button" onClick={() => run('reactivate', v, after)}>{label('Reactivate')}</button>
+    return <StatusButton active={v.is_active} small={small} onLabel="Reactivate" name={v.business_name || v.account_holder} onClick={() => run(v.is_active ? 'disable' : 'reactivate', v, after)} />
   }
 
   return (
@@ -220,6 +220,7 @@ export function Vendors() {
               <SelectField id="f-status" label="Account status" value={f.status} onChange={(status) => set({ status })} options={[['', 'Any account status'], ['active', 'Active'], ['disabled', 'Disabled']]} />
             </>
           )}
+          <ToolbarEnd list={list} filtered={filtered} onClear={() => set({ search: '', status: '' })} />
         </form>
         <ListTable
           list={list}
@@ -240,7 +241,16 @@ export function Vendors() {
               <td className="hide-sm nowrap">{fmt.date(v.applied_at)}</td>
               <td>{chips.approval(v.approval_status)}</td>
               <td className="hide-sm">{chips.account(v.is_active)}</td>
-              <td className="actions"><div style={{ display: 'inline-flex', gap: 6 }}>{actionButtons(v)}</div></td>
+              <td className="actions">
+                <ActionMenu label={`Actions for ${v.business_name || v.account_holder}`} items={[
+                  { label: 'View details', icon: 'eye', onClick: () => setOpenId(v.id) },
+                  v.approval_status !== 'approved' && { label: v.approval_status === 'rejected' ? 'Approve instead' : 'Approve', icon: 'check', onClick: () => run('approve', v) },
+                  v.approval_status === 'pending' && { label: 'Reject application', icon: 'ban', danger: true, onClick: () => run('reject', v) },
+                  v.approval_status === 'approved' && (v.is_active
+                    ? { label: 'Disable vendor', icon: 'ban', danger: true, onClick: () => run('disable', v) }
+                    : { label: 'Reactivate vendor', icon: 'check', onClick: () => run('reactivate', v) }),
+                ]} />
+              </td>
             </>
           )}
           onRowClick={(v) => setOpenId(v.id)}

@@ -3,14 +3,20 @@
 namespace App\Services\Planner;
 
 use Anthropic\Client;
+use Illuminate\Support\Facades\Http;
 use Throwable;
 
 /**
- * The ONLY class that talks to Claude (Anthropic API). Everything else in the planner is
- * plain code, which keeps prices and availability under our control and makes the planner
- * testable: tests replace this class with a fake.
+ * The ONLY class that talks to the AI. Everything else in the planner is plain code, which keeps
+ * prices and availability under our control and makes the planner testable: tests replace this
+ * class with a fake.
  *
- * Claude does two language tasks:
+ * Provider (config services.planner_ai.provider, env FIESTA_AI_PROVIDER):
+ *  - "gemini"    Google Gemini API (has a free tier; default since 2026-12-07)
+ *  - "anthropic" Claude through the Anthropic API
+ * Both receive the same prompts and the same JSON schema, so the rest of the planner is unchanged.
+ *
+ * The AI does two language tasks:
  *  1. analyze()  - understand the customer's text and extract structured requirements.
  *  2. choose()   - pick services for Basic / Medium / Premium from a list the code prepared,
  *                  and explain each package. It never sees or returns prices it could invent:
@@ -28,7 +34,12 @@ class PlannerAi
 
     public function isConfigured(): bool
     {
-        return (string) config('services.anthropic.key') !== '';
+        return (string) config($this->provider() === 'anthropic' ? 'services.anthropic.key' : 'services.gemini.key') !== '';
+    }
+
+    private function provider(): string
+    {
+        return config('services.planner_ai.provider') === 'anthropic' ? 'anthropic' : 'gemini';
     }
 
     /**
@@ -171,9 +182,99 @@ class PlannerAi
     private function ask(string $system, string $user, array $schema, string $effort): array
     {
         if (! $this->isConfigured()) {
-            throw new PlannerAiUnavailable('The AI planner is not configured (ANTHROPIC_API_KEY is empty).');
+            $key = $this->provider() === 'anthropic' ? 'ANTHROPIC_API_KEY' : 'GEMINI_API_KEY';
+            throw new PlannerAiUnavailable("The AI planner is not configured ({$key} is empty).");
         }
 
+        return $this->provider() === 'anthropic'
+            ? $this->askClaude($system, $user, $schema, $effort)
+            : $this->askGemini($system, $user, $schema);
+    }
+
+    /**
+     * Google Gemini (generateContent) with a response schema, so the answer is JSON in the expected shape.
+     * The code still validates every value afterwards, exactly as with Claude.
+     */
+    private function askGemini(string $system, string $user, array $schema): array
+    {
+        $model = (string) config('services.gemini.model');
+        try {
+            $response = Http::withHeaders(['x-goog-api-key' => (string) config('services.gemini.key')])
+                ->acceptJson()
+                ->timeout(90)
+                ->post(rtrim((string) config('services.gemini.base_url'), '/')."/models/{$model}:generateContent", [
+                    'systemInstruction' => ['parts' => [['text' => $system]]],
+                    'contents' => [['role' => 'user', 'parts' => [['text' => $user]]]],
+                    'generationConfig' => [
+                        'responseMimeType' => 'application/json',
+                        'responseSchema' => self::geminiSchema($schema),
+                        'maxOutputTokens' => 8192,
+                    ],
+                ]);
+        } catch (Throwable $e) {
+            report($e);
+            throw new PlannerAiUnavailable('The AI request failed.', 0, $e);
+        }
+
+        if ($response->failed()) {
+            // Never log the key; the status and Google's error message are enough to diagnose.
+            report(new \RuntimeException('Gemini request failed: HTTP '.$response->status().' '.$response->json('error.message', '')));
+            throw new PlannerAiUnavailable('The AI request failed (HTTP '.$response->status().').');
+        }
+
+        if ($response->json('promptFeedback.blockReason')) {
+            throw new PlannerAiUnavailable('The AI declined the request ('.$response->json('promptFeedback.blockReason').').');
+        }
+
+        $candidate = $response->json('candidates.0');
+        $finish = $candidate['finishReason'] ?? null;
+        if ($finish !== null && $finish !== 'STOP') {
+            throw new PlannerAiUnavailable("The AI did not complete the answer ({$finish}).");
+        }
+
+        $text = collect($candidate['content']['parts'] ?? [])->pluck('text')->filter()->implode('');
+        $data = json_decode($text, true);
+        if (! is_array($data)) {
+            throw new PlannerAiUnavailable('The AI answer was not valid JSON.');
+        }
+
+        return $data;
+    }
+
+    /**
+     * The planner's JSON schemas use standard JSON Schema; Gemini's responseSchema uses an OpenAPI subset:
+     * ["string", "null"] becomes { type: string, nullable: true } and additionalProperties is dropped.
+     */
+    public static function geminiSchema(array $schema): array
+    {
+        $out = [];
+        foreach ($schema as $key => $value) {
+            if ($key === 'additionalProperties') {
+                continue;
+            }
+            if ($key === 'type' && is_array($value)) {
+                $types = array_values(array_diff($value, ['null']));
+                $out['type'] = $types[0] ?? 'string';
+                if (in_array('null', $value, true)) {
+                    $out['nullable'] = true;
+                }
+
+                continue;
+            }
+            if ($key === 'properties' && is_array($value)) {
+                $out['properties'] = array_map(fn ($p) => self::geminiSchema($p), $value);
+
+                continue;
+            }
+            $out[$key] = $key === 'items' && is_array($value) ? self::geminiSchema($value) : $value;
+        }
+
+        return $out;
+    }
+
+    /** Claude (Anthropic API): FIESTA_AI_PROVIDER=anthropic. */
+    private function askClaude(string $system, string $user, array $schema, string $effort): array
+    {
         try {
             $message = $this->client()->beta->messages->create(
                 model: (string) config('services.anthropic.model'),

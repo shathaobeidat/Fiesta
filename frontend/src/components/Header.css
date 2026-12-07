@@ -70,3 +70,14 @@
   .fx-header__actions { gap: 0; }
   .fx-header__account { margin-inline-start: 2px; }
 }
+
+/* Small phones (320–360px): everything stays reachable without the page scrolling sideways (2026-12-07). */
+@media (max-width: 360px) {
+  .fx-header__inner { gap: var(--fx-s2); }
+  .fx-logo--header { height: 36px; }
+  .fx-header__actions .fx-icon-btn, .fx-header__lang { width: 38px; height: 38px; }
+  .fx-header__account { height: 38px; padding: 0 4px; margin-inline-start: 0; }
+  .fx-header__account--user { padding-inline-start: 3px; }
+  .fx-header__account > svg:last-child { display: none; } /* the small arrow; the button still opens the menu */
+  .fx-header__avatar { width: 30px; height: 30px; }
+}

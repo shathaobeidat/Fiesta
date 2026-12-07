@@ -5,9 +5,9 @@
 
 /* The Fiesta logo in the brand slot (same place and footprint as the old mark + wordmark). */
 .fa .brand { line-height: 0; }
-.fa .brand .fx-logo { display: block; height: 40px; }
+.fa .brand .fx-logo { display: block; } /* height is set by the design system (legacy.css v2) */
 .fa .brand .fx-logo-art, .fa .brand .fx-logo-art svg { display: block; height: 100%; width: auto; }
 /* On the dark sidebar and the login art panel, the logo's brown lettering turns ivory so it stays readable. */
-.fa .sidebar .brand [fill="#3B2A22"], .fa .auth-art .brand [fill="#3B2A22"] { fill: #FBF3EE; }
-.fa .sidebar .brand [stroke="#3B2A22"], .fa .auth-art .brand [stroke="#3B2A22"] { stroke: #FBF3EE; }
+.fa .sidebar .brand [fill="#3B2A22"] { fill: #FBF3EE; }
+.fa .sidebar .brand [stroke="#3B2A22"] { stroke: #FBF3EE; }
 .fa .auth-art .brand .fx-logo { height: 56px; }
