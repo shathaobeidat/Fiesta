@@ -25,8 +25,12 @@ function PackageLine({ line, onRemove }) {
         <span className="faint small">{pkg?.type === 'ai' ? t('bag.aiPackage') : t('bag.package')} · {t('bag.services', { n: line.services.length })}</span>
         <h3>{pkg ? pick(pkg) : t('bag.unavailable')}</h3>
         <p className="bag-line__meta">
-          <span><CalendarIcon /> {formatDate(line.event_date, lang)} · {t('bag.eventAt', { time: formatTime(line.event_time, lang) })}</span>
-          <span><PinIcon /> {line.delivery_area}</span>
+          {line.event_date ? (
+            <>
+              <span><CalendarIcon /> {formatDate(line.event_date, lang)} · {t('bag.eventAt', { time: formatTime(line.event_time, lang) })}</span>
+              {line.delivery_area && <span><PinIcon /> {line.delivery_area}</span>}
+            </>
+          ) : <span><CalendarIcon /> {t('bag.timeLater')}</span>}
         </p>
         {!line.available && <p className="field-error">{line.problem}</p>}
         {line.services.length > 0 && (
@@ -41,7 +45,7 @@ function PackageLine({ line, onRemove }) {
                 <li key={s.service.id}>
                   <span>
                     <strong>{pick(s.service)}</strong>
-                    <span className="faint small">{pick(s.service.provider)} · {formatTime(s.start_time, lang)}{s.end_time && ` – ${formatTime(s.end_time, lang)}`}{s.quantity > 1 ? ` · × ${s.quantity}` : ''}</span>
+                    <span className="faint small">{pick(s.service.provider)}{s.start_time && ` · ${formatTime(s.start_time, lang)}`}{s.end_time && ` – ${formatTime(s.end_time, lang)}`}{s.quantity > 1 ? ` · × ${s.quantity}` : ''}</span>
                   </span>
                   {/* Price inside the package (after any package discount); delivery is listed separately. */}
                   <Money amount={(Number(s.original_amount) - Number(s.discount)).toFixed(3)} />

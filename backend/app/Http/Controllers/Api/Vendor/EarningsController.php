@@ -25,7 +25,7 @@ class EarningsController extends Controller
     public function __invoke(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'status' => ['nullable', 'in:pending,available,failed'],
+            'status' => ['nullable', 'in:pending,available,paid,failed'], // paid = transferred by Fiesta
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:50'],
         ]);

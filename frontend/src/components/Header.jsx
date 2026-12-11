@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useI18n } from '../i18n/I18nContext.jsx'
 import { useSession } from '../context/SessionContext.jsx'
-import { BagIcon, ChevronIcon, GlobeIcon, HeartIcon, MenuIcon, SparkleIcon, UserIcon } from './Icons.jsx'
+import { BagIcon, ChevronIcon, GiftIcon, GlobeIcon, HeartIcon, MenuIcon, UserIcon } from './Icons.jsx'
 import { IconButton } from './ds/Button.jsx'
 import { Dropdown, MenuItem, MenuSeparator } from './ds/Dropdown.jsx'
 import { Logo } from './ds/Logo.jsx'
@@ -38,7 +38,7 @@ export default function Header() {
     { to: '/', label: t('nav.home'), end: true },
     { to: '/services', label: t('nav.services') },
     { to: '/packages', label: t('nav.packages') },
-    { to: '/planner', label: t('nav.planner'), icon: <SparkleIcon size={15} /> },
+    { to: '/planner', label: t('nav.planner'), icon: <GiftIcon size={15} /> },
   ]
 
   const onLogout = async () => {

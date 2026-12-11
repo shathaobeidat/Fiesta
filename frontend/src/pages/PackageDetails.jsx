@@ -6,13 +6,14 @@ import { ArrowIcon } from '../components/Icons.jsx'
 import { ErrorBlock, Loading } from '../components/ui.jsx'
 import { Badge, FavoriteToggle, Price } from '../components/ds/Display.jsx'
 import { CardImage } from '../components/ds/Cards.jsx'
+import AddPackageToCart from '../components/package/AddPackageToCart.jsx'
 import NotFound from './NotFound.jsx'
 import './PackageDetails.css'
 
 /*
  * Package details (2026-12-07): image and a pricing card side by side, then the included services as cards.
- * Booking a package as one order is not available yet, so the page offers no booking button:
- * the main action leads to the included services, which can each be booked today.
+ * "Add to cart" adds the whole package (its own date, time and area are chosen in a small form);
+ * "Explore the included services" leads to the services below. Prices come from the server.
  */
 export default function PackageDetails() {
   const { id } = useParams()
@@ -54,8 +55,9 @@ export default function PackageDetails() {
               <div className="pk-price__row pk-price__row--now"><span>{t('packages.now')}</span><strong>{formatMoney(p.price, lang)}</strong></div>
               {Number(p.saving) > 0 && <p className="pk-price__save">{t('packages.youSave', { amount: formatMoney(p.saving, lang) })}</p>}
               <div className="pk-price__actions">
-                <a href="#pk-included" className="fx-btn fx-btn--primary fx-btn--lg pk-price__cta">{t('packages.exploreIncluded')}</a>
+                <AddPackageToCart pkg={p} className="pk-price__cta" />
                 <FavoriteToggle type="package" id={p.id} name={name} />
+                <a href="#pk-included" className="fx-btn fx-btn--ghost fx-btn--lg pk-price__explore">{t('packages.exploreIncluded')}</a>
               </div>
             </div>
           </div>

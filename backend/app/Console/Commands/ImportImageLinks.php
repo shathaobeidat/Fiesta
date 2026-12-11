@@ -17,6 +17,7 @@ use Throwable;
  * points to the stored path, in the folder for its purpose:
  *   service photos → services/{id} · portfolios → providers/{id}/portfolio
  *   logos → providers/{id}/logo · categories → categories/{id} · packages → packages/{id}
+ *   event types → event-types/{id}
  *
  * Safe to run again: only links are touched. Only https links from the allowed hosts are
  * downloaded, each must really be an image (JPG/PNG/WebP, at most 8 MB). A link that can't be
@@ -55,9 +56,9 @@ class ImportImageLinks extends Command
                 DB::table('services')->where('id', $row->id)->update(['images' => json_encode(array_values($list))]);
             }
         }
-        foreach (['categories', 'packages'] as $table) {
+        foreach (['categories', 'packages', 'event_types'] as $table) {
             foreach (DB::table($table)->where('image_url', 'like', 'http%')->get(['id', 'image_url']) as $row) {
-                $this->replace($dry, $row->image_url, "{$table}/{$row->id}", fn ($p) => DB::table($table)->where('id', $row->id)->update(['image_url' => $p]));
+                $this->replace($dry, $row->image_url, str_replace('_', '-', $table)."/{$row->id}", fn ($p) => DB::table($table)->where('id', $row->id)->update(['image_url' => $p]));
             }
         }
         foreach (DB::table('users')->where('business_logo', 'like', 'http%')->get(['id', 'business_logo']) as $row) {

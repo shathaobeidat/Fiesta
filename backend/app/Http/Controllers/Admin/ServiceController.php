@@ -25,7 +25,7 @@ class ServiceController extends Controller
 
         $query = Service::query()
             ->with(['vendor:id,name,business_name,is_active,vendor_approval_status', 'category:id,name,is_active'])
-            ->withCount(['orderItems as bookings_count', 'reviews'])
+            ->withCount(['orderItems as bookings_count' => fn ($q) => $this->countedBookings($q), 'reviews'])
             ->withAvg('reviews', 'rating');
 
         if ($request->filled('search')) {
@@ -50,23 +50,7 @@ class ServiceController extends Controller
         $bookable = Service::bookable()->whereIn('id', $page->pluck('id'))->pluck('id')->flip();
 
         return response()->json([
-            'data' => $page->getCollection()->map(fn (Service $s) => [
-                'id' => $s->id,
-                'name' => $s->name,
-                'name_ar' => $s->name_ar,
-                'image' => $s->image_urls[0] ?? null,
-                'price' => (string) $s->price,
-                'pricing_method' => $s->pricing_method,
-                'is_active' => (bool) $s->is_active,
-                // Customers can book it: service, category and provider are all active (and the provider approved).
-                'is_bookable' => $bookable->has($s->id),
-                'category' => $s->category ? ['id' => $s->category->id, 'name' => $s->category->name, 'is_active' => (bool) $s->category->is_active] : null,
-                'vendor' => $s->vendor ? ['id' => $s->vendor->id, 'name' => $s->vendor->business_name ?: $s->vendor->name] : null,
-                'bookings_count' => $s->bookings_count,
-                'reviews_count' => $s->reviews_count,
-                'rating' => $s->reviews_avg_rating !== null ? round((float) $s->reviews_avg_rating, 1) : null,
-                'created_at' => $s->created_at?->toIso8601String(),
-            ]),
+            'data' => $page->getCollection()->map(fn (Service $s) => $this->row($s, $bookable->has($s->id))),
             'meta' => [
                 'current_page' => $page->currentPage(),
                 'last_page' => $page->lastPage(),
@@ -76,5 +60,48 @@ class ServiceController extends Controller
                 'to' => $page->lastItem(),
             ],
         ]);
+    }
+
+    /** GET /api/admin/services/{id} — one service for its full page. */
+    public function show(int $id): JsonResponse
+    {
+        $service = Service::query()
+            ->with(['vendor:id,name,business_name,is_active,vendor_approval_status', 'category:id,name,is_active'])
+            ->withCount(['orderItems as bookings_count' => fn ($q) => $this->countedBookings($q), 'reviews'])
+            ->withAvg('reviews', 'rating')
+            ->findOrFail($id);
+
+        return response()->json(['data' => $this->row($service, Service::bookable()->whereKey($service->id)->exists())]);
+    }
+
+    /**
+     * "Times booked" (2026-12-11): paid bookings that are going ahead or were delivered.
+     * Checkouts that were never paid, failed or expired are not bookings at all (they live in
+     * checkout_attempts); cancelled and refunded bookings are left out too.
+     */
+    private function countedBookings($query)
+    {
+        return $query->whereHas('order', fn ($o) => $o->where('payment_status', 'paid')->where('status', '!=', 'cancelled'));
+    }
+
+    private function row(Service $s, bool $bookable): array
+    {
+        return [
+            'id' => $s->id,
+            'name' => $s->name,
+            'name_ar' => $s->name_ar,
+            'image' => $s->image_urls[0] ?? null,
+            'price' => (string) $s->price,
+            'pricing_method' => $s->pricing_method,
+            'is_active' => (bool) $s->is_active,
+            // Customers can book it: service, category and provider are all active (and the provider approved).
+            'is_bookable' => $bookable,
+            'category' => $s->category ? ['id' => $s->category->id, 'name' => $s->category->name, 'is_active' => (bool) $s->category->is_active] : null,
+            'vendor' => $s->vendor ? ['id' => $s->vendor->id, 'name' => $s->vendor->business_name ?: $s->vendor->name] : null,
+            'bookings_count' => $s->bookings_count,
+            'reviews_count' => $s->reviews_count,
+            'rating' => $s->reviews_avg_rating !== null ? round((float) $s->reviews_avg_rating, 1) : null,
+            'created_at' => $s->created_at?->toIso8601String(),
+        ];
     }
 }

@@ -14,6 +14,7 @@ class EventTypeResource extends JsonResource
             'slug' => $this->slug,
             'name' => $this->name,
             'name_ar' => $this->name_ar,
+            'image_url' => $this->image_url, // uploaded by the admin; null = the page shows a fallback
         ];
     }
 }

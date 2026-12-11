@@ -149,6 +149,8 @@ const en = {
     lead: 'Fiesta pairs complementary services into packages with a genuine saving. Every original price is the provider’s real price.',
     save: 'Save {p}%', includes: 'Included services', was: 'Separately', now: 'Package price', guests: 'For about {n} guests',
     empty: 'No packages are available right now.',
+    addToCart: 'Add to cart', addedTitle: 'Added to your cart', alreadyTitle: 'Already in your cart',
+    addNote: 'You choose the date, time and area at checkout, where delivery is added.',
   },
   vendor: {
     brand: 'Provider workspace',
@@ -292,7 +294,7 @@ const en = {
       available: 'Available', availableHint: 'From completed bookings. Fiesta transfers it to you outside the site; it is not a balance to withdraw here.',
       paidOut: 'Paid out', paidOutHint: 'Transfers Fiesta recorded as sent.', payoutsPending: '{amount} recorded, not sent yet.',
       ledger: 'Earnings by booking', filter: 'Status', all: 'All',
-      statuses: { pending: 'Pending', available: 'Available', failed: 'Voided (cancelled)' },
+      statuses: { pending: 'Pending', available: 'Available', paid: 'Paid out', failed: 'Voided (cancelled)' },
       columns: { booking: 'Booking', event: 'Event date', status: 'Status', amount: 'Amount' },
       empty: 'No earnings yet.', payouts: 'Recorded payouts', payoutsEmpty: 'No payouts recorded yet.',
       payoutStatus: { pending: 'Recorded, not sent yet', paid: 'Sent', failed: 'Failed' }, reference: 'Reference', method: 'Method', date: 'Date',
@@ -324,7 +326,7 @@ const en = {
   checkout: {
     endTime: 'Event end time', endHint: 'Optional', endAfterStart: 'The end time must be after the start time.',
     location: 'Event location', locationLead: 'Pin where your celebration takes place so every provider can find it.',
-    locationPlaceholder: 'Paste a Google Maps link or coordinates', useLocation: 'Use my current location', locating: 'Locating…',
+    locationPlaceholder: 'Paste a Google Maps link or coordinates', useLocation: 'Use Location', locating: 'Locating…',
     locationHint: 'Use your current location, or open Google Maps, share the place and paste its link here.',
     locationRequired: 'Please add the location of your event.', locationUnread: 'We couldn’t read a location here. Paste the full Google Maps link, or use your current location.',
     locationShortLink: 'Short links can’t be read. Open the link, then copy the full address from the browser and paste it here.',

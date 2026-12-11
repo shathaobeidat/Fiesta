@@ -55,7 +55,8 @@ class CheckoutService
      * @param  array|null  $event  the Checkout event details for service lines:
      *                             {event_date, event_time, delivery_area, event_address} (approved 2026-12-04).
      *                             Each service gets its provider's latest free slot at or before event_time.
-     *                             Package lines keep the date chosen in the Planner / on the package page.
+     *                             Package lines added in one click take this event too; older package
+     *                             lines with their own date keep it.
      * @return array{checkout_group:string, url:string, bookings:array}
      */
     public function start(User $customer, ?array $cartItemIds = null, ?array $event = null, ?array $location = null): array
@@ -88,9 +89,17 @@ class CheckoutService
         // Every line is re-validated (price rules, options, area, and that the slot is free right now).
         // A package line becomes one booking per service, all in the same checkout group.
         $placesUsed = []; // provider id => places this checkout already takes that day (provider limits)
-        $planned = $items->flatMap(fn (CartItem $item) => $item->item_type === 'package'
-            ? $this->planPackageBookings($customer, $item, $details)
-            : [$this->planBooking($item, $event, $placesUsed, $details + ['event_end_time' => isset($event['event_end_time']) ? $event['event_end_time'].':00' : null])])->values()->all();
+        $eventDetails = $details + ['event_end_time' => isset($event['event_end_time']) ? $event['event_end_time'].':00' : null];
+        // A closure (not an arrow function) so every line adds to the same $placesUsed.
+        $planned = $items->flatMap(function (CartItem $item) use ($customer, $details, $eventDetails, $event, &$placesUsed) {
+            if ($item->item_type !== 'package') {
+                return [$this->planBooking($item, $event, $placesUsed, $eventDetails)];
+            }
+
+            return $item->event_date
+                ? $this->planPackageBookings($customer, $item, $details) // its own date: counted on that date only
+                : $this->planPackageBookings($customer, $item, $eventDetails, $event, $placesUsed);
+        })->values()->all();
 
         $attempt = CheckoutAttempt::create([
             'checkout_group' => $group,
@@ -172,11 +181,16 @@ class CheckoutService
 
         foreach ($items as $item) {
             if ($item->item_type === 'package') {
-                $status = $this->packages->describe($item, $customer);
+                // A package added in one click takes the Checkout event (and shares the providers' places with the bag).
+                $own = []; // a package with its own date counts its places on that date only
+                $status = $item->event_date ? $this->packages->describe($item, $customer, null, $own) : $this->packages->describe($item, $customer, $event, $placesUsed);
                 $total = $status['quote']['totals']['total'] ?? null;
+                $choices = $this->packages->choices($item, $event);
                 $lines[] = [
                     'id' => $item->id, 'type' => 'package', 'available' => $status['available'], 'problem' => $status['problem'],
-                    'event_date' => $item->event_date?->toDateString(), 'event_time' => substr((string) $item->start_time, 0, 5),
+                    'event_date' => $choices['event_date'] ?? null, 'event_time' => $choices['event_time'] ?? null,
+                    'own_date' => (bool) $item->event_date,
+                    'delivery_fee' => $status['quote']['totals']['delivery_fees'] ?? null,
                     'total' => $total,
                 ];
             } else {
@@ -212,15 +226,18 @@ class CheckoutService
     }
 
     /** One booking per service of the package; the whole package is re-priced and re-scheduled first. */
-    private function planPackageBookings(User $customer, CartItem $item, array $details = []): array
+    private function planPackageBookings(User $customer, CartItem $item, array $details = [], ?array $event = null, array &$placesUsed = []): array
     {
         $package = $this->packages->findPackage((int) $item->package_id, $customer);
         if (! $package) {
             throw ValidationException::withMessages(['package' => __('A package in your bag is no longer available.')]);
         }
 
-        $choices = $this->packages->choices($item);
-        $quote = $this->packages->quote($package, $choices);
+        $choices = $this->packages->choices($item, $event);
+        if ($choices === null) {
+            throw ValidationException::withMessages(['event' => __('Please choose the date and time of your event.')]);
+        }
+        $quote = $this->packages->quote($package, $choices, $placesUsed);
 
         return array_map(fn (array $line) => $this->bookingPlan(
             $item, $line['service'], $line['quote'], $line['slot'],

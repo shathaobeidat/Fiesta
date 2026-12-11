@@ -68,6 +68,72 @@ class TransactionController extends Controller
             ->response();
     }
 
+    /** GET /api/admin/transactions/{id} — one transaction (the payout page). */
+    public function show(FinancialTransaction $transaction): TransactionResource
+    {
+        return new TransactionResource($transaction->load(['order.customer', 'order.item', 'vendor']));
+    }
+
+    /**
+     * POST /api/admin/transactions/{earning}/pay-out — record the bank transfer of an AVAILABLE
+     * vendor earning (2026-12-11). Fiesta collects the full payment and the admin pays each
+     * provider later, outside Fiesta; this records that transfer:
+     *  - a vendor_payout row (same order, vendor and amount) marked paid, with method, date and reference;
+     *  - the earning becomes paid, so it leaves the vendor's "available" total.
+     * Locked, so the same earning can never be paid out twice. Pending earnings (service not
+     * delivered yet) and failed ones (cancelled bookings) cannot be paid out.
+     */
+    public function payOutEarning(Request $request, FinancialTransaction $transaction): JsonResponse
+    {
+        if ($transaction->type !== FinancialTransaction::TYPE_VENDOR_EARNING) {
+            abort(422, 'Only vendor earnings can be paid out here.');
+        }
+
+        $validated = $request->validate([
+            'payment_method' => ['required', 'string', 'max:100'],
+            'transaction_reference' => ['required', 'string', 'max:255', Rule::unique('financial_transactions', 'transaction_reference')],
+            'paid_at' => ['required', 'date', 'before_or_equal:now'],
+            'confirm_transfer_completed' => ['accepted'],
+        ], [
+            'transaction_reference.required' => 'Enter the bank or transfer reference for the completed payout.',
+            'transaction_reference.unique' => 'This transfer reference has already been recorded.',
+            'paid_at.required' => 'Enter the date the transfer was completed.',
+            'payment_method.required' => 'Enter how the payout was sent.',
+            'confirm_transfer_completed.accepted' => 'Confirm that the transfer has actually been completed.',
+        ]);
+
+        $payout = DB::transaction(function () use ($transaction, $validated) {
+            $earning = FinancialTransaction::whereKey($transaction->id)->lockForUpdate()->first();
+            if ($earning->status !== 'available') {
+                throw ValidationException::withMessages(['status' => $earning->status === 'paid'
+                    ? 'This earning has already been paid out.'
+                    : 'Only an available earning can be paid out (the booking must be delivered first).']);
+            }
+
+            $payout = new FinancialTransaction;
+            $payout->forceFill([
+                'order_id' => $earning->order_id,
+                'vendor_id' => $earning->vendor_id,
+                'type' => FinancialTransaction::TYPE_VENDOR_PAYOUT,
+                'amount' => $earning->amount,
+                'currency' => $earning->currency,
+                'status' => 'paid',
+                'payment_method' => $validated['payment_method'],
+                'transaction_reference' => $validated['transaction_reference'],
+                'paid_at' => $validated['paid_at'],
+            ])->save();
+
+            $earning->forceFill(['status' => 'paid', 'paid_at' => $validated['paid_at']])->save();
+
+            return $payout;
+        });
+
+        return response()->json([
+            'message' => 'Transfer recorded: the earning is now paid out.',
+            'data' => new TransactionResource($payout->fresh(['order', 'vendor'])),
+        ], 201);
+    }
+
     public function recordPayout(Request $request, FinancialTransaction $transaction): JsonResponse
     {
         if ($transaction->type !== 'vendor_payout') {

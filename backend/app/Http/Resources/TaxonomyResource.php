@@ -14,6 +14,7 @@ class TaxonomyResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'description' => $this->description,
+            'image_url' => $this->image_url, // event types: the home page photo (categories keep theirs)
             'is_active' => (bool) $this->is_active,
             'services_count' => $this->whenCounted('services'),
             'created_at' => $this->created_at?->toIso8601String(),

@@ -38,18 +38,9 @@ function ViewAll({ to }) {
 
 /* ---------- Shop by occasion (2026-12-07) ----------
  * Real occasions from GET /api/event-types in round image cards; each opens the Services page filtered
- * by that occasion. Occasions have no image in the API, so each known one gets a matching photo here;
- * a new occasion without a photo shows a soft sparkle instead.
+ * by that occasion. Each occasion's photo comes from the database (uploaded by the admin, 2026-12-11);
+ * an occasion without a photo shows a soft sparkle instead.
  */
-const OCCASION_IMAGES = {
-  birthday: '1531956531700-dc0ee0f1f9a5',
-  engagement: '1515934751635-c81c6bc9a2d8',
-  graduation: '1627556704290-2b1f5853ff78',
-  'katb-kitab': '1469371670807-013ccf25f16a',
-  'private-celebration': '1530103862676-de8c9debad1d',
-  'baby-shower': '1544126592-807ade215a0b',
-}
-
 export function OccasionsSection() {
   const { t, pick } = useI18n()
   const { data, loading } = useApi('/event-types')
@@ -66,10 +57,10 @@ export function OccasionsSection() {
             ? Array.from({ length: 6 }).map((_, i) => <li key={i}><Skeleton height="auto" className="fx-home__cat-skeleton" radius="50%" /></li>)
             : occasions.map((o) => (
               <li key={o.slug}>
-                <Link to={`/services?event_type=${o.slug}`} className="fx-home__cat">
+                <Link to={`/occasions/${o.slug}`} className="fx-home__cat">
                   <span className="fx-home__cat-media">
-                    {OCCASION_IMAGES[o.slug]
-                      ? <CardImage src={`https://images.unsplash.com/photo-${OCCASION_IMAGES[o.slug]}`} alt="" ratio={1} sizes="200px" />
+                    {o.image_url
+                      ? <CardImage src={o.image_url} alt="" ratio={1} sizes="200px" />
                       : <span className="fx-home__cat-fallback" aria-hidden="true"><SparkleIcon size={36} /></span>}
                   </span>
                   <span className="fx-home__cat-name">{pick(o, 'name')}</span>

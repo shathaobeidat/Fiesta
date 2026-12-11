@@ -4,10 +4,10 @@ import { api, readError } from '../lib/api.js'
 import { Logo } from '../components/ds/Logo.jsx'
 import { AdminSessionProvider, Icon, RequireAdmin, Shell, ToastHost, useAdmin } from './ui.jsx'
 import Dashboard from './pages/Dashboard.jsx'
-import { Finance, Orders, Payments } from './pages/Money.jsx'
-import { Customers, Vendors } from './pages/People.jsx'
-import { Catalog, Services } from './pages/Catalog.jsx'
-import { Reviews, Settings } from './pages/More.jsx'
+import { Finance, OrderPage, Orders, PayoutPage, Payments } from './pages/Money.jsx'
+import { CustomerPage, Customers, VendorPage, Vendors } from './pages/People.jsx'
+import { Catalog, ServicePage, Services, TaxonomyPage } from './pages/Catalog.jsx'
+import { ReviewPage, Reviews, Settings } from './pages/More.jsx'
 import './legacy.css'
 import './admin.css'
 
@@ -127,13 +127,21 @@ export default function AdminApp() {
                       <Route index element={<Navigate to="dashboard" replace />} />
                       <Route path="dashboard" element={<Dashboard />} />
                       <Route path="customers" element={<Customers />} />
+                      <Route path="customers/:id" element={<CustomerPage />} />
                       <Route path="vendors" element={<Vendors />} />
+                      <Route path="vendors/:id" element={<VendorPage />} />
                       <Route path="catalog" element={<Catalog />} />
+                      <Route path="catalog/:type/new" element={<TaxonomyPage />} />
+                      <Route path="catalog/:type/:id" element={<TaxonomyPage />} />
                       <Route path="services" element={<Services />} />
+                      <Route path="services/:id" element={<ServicePage />} />
                       <Route path="orders" element={<Orders />} />
+                      <Route path="orders/:id" element={<OrderPage />} />
                       <Route path="payments" element={<Payments />} />
                       <Route path="finance" element={<Finance />} />
+                      <Route path="finance/payouts/:id" element={<PayoutPage />} />
                       <Route path="reviews" element={<Reviews />} />
+                      <Route path="reviews/:id" element={<ReviewPage />} />
                       <Route path="settings" element={<Settings />} />
                       <Route path="*" element={<Navigate to="dashboard" replace />} />
                     </Routes>

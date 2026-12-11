@@ -326,28 +326,8 @@ function Overlay({ onClose, labelledBy, children }) {
   )
 }
 
-/** Right-hand detail panel (eyebrow, title, chips, body, footer) — same as before. */
-export function Drawer({ eyebrow, title, chipsEl, foot, onClose, children }) {
-  const id = useId()
-  return (
-    <Overlay onClose={onClose} labelledBy={id}>
-      {(a11y) => (
-        <aside className="drawer" {...a11y}>
-          <header className="drawer-head">
-            <div style={{ minWidth: 0 }}>
-              <div className="eyebrow">{eyebrow}</div>
-              <h2 id={id}>{title}</h2>
-              <div className="chips">{chipsEl}</div>
-            </div>
-            <button className="btn btn-ghost btn-icon drawer-close" type="button" onClick={onClose} aria-label="Close panel"><Icon name="close" /></button>
-          </header>
-          <div className="drawer-body">{children ?? <DrawerSkeleton />}</div>
-          {foot && <footer className="drawer-foot">{foot}</footer>}
-        </aside>
-      )}
-    </Overlay>
-  )
-}
+/* Records open on full pages (DetailPage, below) since 2026-12-11; dialogs are for confirmations only. */
+/** Loading placeholder for a record's details. */
 export function DrawerSkeleton() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -707,6 +687,120 @@ export function Shell({ children }) {
         </header>
         <main className="content" id="content" tabIndex={-1}>{children}</main>
       </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- full-page records (2026-12-11)
+/*
+ * Records open on their own page (replacing the side drawers): /admin/{section}/{id}.
+ * The sidebar and top bar stay; the page shows breadcrumbs, a Back button, a header with the
+ * record's status and actions, then its sections across the full width.
+ */
+
+/** Opens a record page and remembers the list (with its filters) for the Back button. */
+export function useOpenRecord() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  return useCallback((path) => navigate(`/admin/${path}`, { state: { from: location.pathname + location.search } }), [navigate, location.pathname, location.search])
+}
+
+export function DetailPage({ section, sectionTo, eyebrow, title, chipsEl, actions, error, onRetry, loading, children }) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const back = () => navigate(location.state?.from ?? sectionTo)
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }) }, [location.pathname])
+  return (
+    <div className="record-page">
+      <div className="record-nav">
+        <button className="btn btn-secondary btn-sm record-back" type="button" onClick={back}>
+          <span className="record-back__icon"><Icon name="arrowRight" /></span>Back
+        </button>
+        <nav className="crumbs" aria-label="Breadcrumb">
+          <ol>
+            <li><Link to={location.state?.from ?? sectionTo}>{section}</Link></li>
+            <li aria-current="page">{title ?? '…'}</li>
+          </ol>
+        </nav>
+      </div>
+      {error ? <section className="panel record-body"><ErrorState message={errorMessage(error)} onRetry={onRetry} /></section> : (
+        <>
+          <header className="record-head">
+            <div className="record-head__text">
+              {eyebrow && <div className="eyebrow">{eyebrow}</div>}
+              <h2>{title ?? 'Loading…'}</h2>
+              {chipsEl && <div className="chips">{chipsEl}</div>}
+            </div>
+            {actions && <div className="record-head__actions">{actions}</div>}
+          </header>
+          <section className="panel record-body">{loading ? <DrawerSkeleton /> : children}</section>
+        </>
+      )}
+    </div>
+  )
+}
+
+/**
+ * One image (admin forms): preview, upload / replace, remove (confirmed). The parent saves:
+ * onUpload(file) and onRemove() return promises. JPG, PNG or WebP up to 5 MB (checked again by the server).
+ */
+const ADMIN_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+export function AdminImageField({ label, hint, url, onUpload, onRemove, disabledText }) {
+  const id = useId()
+  const input = useRef(null)
+  const toast = useToast()
+  const [confirm, confirmEl] = useConfirm()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [local, setLocal] = useState(null)
+  useEffect(() => () => local && URL.revokeObjectURL(local), [local])
+
+  const choose = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!ADMIN_IMAGE_TYPES.includes(file.type)) return setError('Use a JPG, PNG or WebP image.')
+    if (file.size > 5 * 1024 * 1024) return setError('The image must be 5 MB or smaller.')
+    setError(null)
+    setLocal(URL.createObjectURL(file))
+    setBusy(true)
+    try {
+      await onUpload(file)
+    } catch (err) {
+      setError(errorMessage(err))
+      setLocal(null)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const shown = local ?? url
+  return (
+    <div className="field image-field">
+      <span className="label" id={`${id}-l`}>{label}</span>
+      <div className="image-field__row">
+        <div className={`image-field__preview${busy ? ' is-busy' : ''}`}>
+          {shown ? <img src={shown} alt="" /> : <span className="muted">No image</span>}
+        </div>
+        <div className="image-field__actions">
+          {disabledText ? <span className="hint">{disabledText}</span> : (
+            <>
+              <button className={`btn btn-secondary btn-sm${busy ? ' is-loading' : ''}`} type="button" disabled={busy} onClick={() => input.current?.click()}>
+                <Icon name="plus" />{url ? 'Replace image' : 'Upload image'}
+              </button>
+              {url && !busy && (
+                <button className="btn btn-ghost btn-sm" type="button" onClick={() => confirm({
+                  title: 'Remove this image?', text: 'The home page will show the fallback instead. The file is deleted.', confirmLabel: 'Remove image', tone: 'danger', buttonClass: 'btn-danger',
+                  action: async () => { const res = await onRemove(); toast(res?.data?.message ?? 'Image removed.') },
+                })}>Remove</button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+      <span className="hint">{hint ?? 'JPG, PNG or WebP, up to 5 MB.'}</span>
+      {error && <div className="field-error" role="alert">{error}</div>}
+      <input ref={input} type="file" accept={ADMIN_IMAGE_TYPES.join(',')} hidden aria-labelledby={`${id}-l`} onChange={choose} />
+      {confirmEl}
     </div>
   )
 }

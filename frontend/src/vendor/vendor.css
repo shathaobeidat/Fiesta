@@ -157,6 +157,7 @@
 .vx-pill { display: inline-flex; padding: 2px 10px; border-radius: var(--fx-radius-pill); font-size: var(--fx-fs-small); font-weight: 700; background: var(--fx-cream); }
 .vx-pill--pending { background: var(--fx-warning-bg); color: var(--fx-warning); }
 .vx-pill--available { background: var(--fx-success-bg); color: var(--fx-success); }
+.vx-pill--paid { background: color-mix(in srgb, var(--fx-lavender, #D9C5E8) 55%, #FFFFFF); color: var(--fx-ink); } /* transferred by Fiesta */
 .vx-pill--failed { background: #F3EBE6; color: var(--fx-ink-soft); }
 
 /* ---------- Booking detail ---------- */

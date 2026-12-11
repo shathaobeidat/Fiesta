@@ -61,6 +61,7 @@ export default function App() {
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="services" element={<Services />} />
+        <Route path="occasions/:occasion" element={<Services />} />
         <Route path="services/:id" element={<ServiceDetails />} />
         <Route path="packages" element={<Packages />} />
         <Route path="packages/:id" element={<PackageDetails />} />

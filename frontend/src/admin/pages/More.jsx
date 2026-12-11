@@ -1,40 +1,39 @@
 import { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useApi } from '../../lib/useApi.js'
 import { api } from '../../lib/api.js'
 import {
-  ActionMenu, DateRangeField, Drawer, Icon, ListTable, SearchField, SelectField, Stars, ToolbarEnd,
-  chips, fmt, useAdmin, useConfirm, useFilters, useFormErrors, useList, useToast,
+  ActionMenu, DateRangeField, DetailPage, Icon, ListTable, SearchField, SelectField, Stars, ToolbarEnd,
+  chips, fmt, useAdmin, useConfirm, useFilters, useFormErrors, useList, useOpenRecord, useToast,
 } from '../ui.jsx'
 
-/* Reviews and Profile — same tables, drawer, tabs and forms as the previous admin. */
+/* Reviews and Profile. A review opens on its own page (2026-12-11). */
+
+/** Hide or restore a review, confirmed first. */
+function reviewAction(confirm, toast, r, after) {
+  const hiding = !r.is_hidden
+  confirm({
+    title: hiding ? 'Hide this review?' : 'Restore this review?',
+    text: hiding ? `The review by ${r.customer.name} will no longer be shown on Fiesta. The record is kept and can be restored.` : 'The review will be visible on Fiesta again.',
+    confirmLabel: hiding ? 'Hide review' : 'Restore review',
+    tone: hiding ? 'danger' : 'success',
+    buttonClass: hiding ? 'btn-danger' : 'btn-success',
+    action: async () => {
+      const res = hiding ? await api.delete(`/admin/reviews/${r.id}`) : await api.patch(`/admin/reviews/${r.id}/restore`)
+      toast(res.data.message)
+      after?.()
+    },
+  })
+}
 
 export function Reviews() {
   const toast = useToast()
   const [confirm, confirmEl] = useConfirm()
   const [f, set] = useFilters({ visibility: 'visible' })
   const list = useList('/reviews', f)
-  const [open, setOpen] = useState(null)
+  const open = useOpenRecord()
   const filtered = ['search', 'rating', 'date_from', 'date_to'].some((k) => f[k])
-
-  const act = (r, after) => {
-    const hiding = !r.is_hidden
-    confirm({
-      title: hiding ? 'Hide this review?' : 'Restore this review?',
-      text: hiding ? `The review by ${r.customer.name} will no longer be shown on Fiesta. The record is kept and can be restored.` : 'The review will be visible on Fiesta again.',
-      confirmLabel: hiding ? 'Hide review' : 'Restore review',
-      tone: hiding ? 'danger' : 'success',
-      buttonClass: hiding ? 'btn-danger' : 'btn-success',
-      action: async () => {
-        const res = hiding ? await api.delete(`/admin/reviews/${r.id}`) : await api.patch(`/admin/reviews/${r.id}/restore`)
-        toast(res.data.message)
-        list.reload()
-        after?.()
-      },
-    })
-  }
-  const actionButton = (r, small = true, after) => (r.is_hidden
-    ? <button className={`btn ${small ? 'btn-sm' : ''} btn-secondary`} type="button" onClick={() => act(r, after)}><Icon name="eye" />Restore</button>
-    : <button className={`btn ${small ? 'btn-sm' : ''} btn-ghost`} type="button" onClick={() => act(r, after)}><Icon name="eyeOff" />Hide</button>)
+  const act = (r) => reviewAction(confirm, toast, r, list.reload)
 
   return (
     <>
@@ -61,7 +60,7 @@ export function Reviews() {
               <td className="hide-sm nowrap">{fmt.date(r.created_at)}</td>
               <td className="actions">
                 <ActionMenu label={`Actions for the review by ${r.customer.name}`} items={[
-                  { label: 'View review', icon: 'eye', onClick: () => setOpen(r) },
+                  { label: 'View review', icon: 'eye', onClick: () => open(`reviews/${r.id}`) },
                   r.is_hidden
                     ? { label: 'Restore review', icon: 'eye', onClick: () => act(r) }
                     : { label: 'Hide review', icon: 'eyeOff', danger: true, onClick: () => act(r) },
@@ -69,7 +68,7 @@ export function Reviews() {
               </td>
             </>
           )}
-          onRowClick={(r) => setOpen(r)}
+          onRowClick={(r) => open(`reviews/${r.id}`)}
           empty={{ title: 'No reviews here', text: 'Reviews appear after customers rate services they have received.' }}
           noResults={{ title: 'No reviews match', text: 'Try another customer, service, rating or date range.' }}
           filtered={filtered}
@@ -78,33 +77,51 @@ export function Reviews() {
         />
       </section>
       <p className="hint" style={{ marginTop: 12 }}>Reviews can only be written by the customer who bought the service, after that booking is completed (checked on the server). Hiding a review keeps the record and can be undone.</p>
-      {open && (
-        <Drawer
-          onClose={() => setOpen(null)}
-          eyebrow="Review"
-          title={open.service.name || 'Review'}
-          chipsEl={<><Stars rating={open.rating} /> {chips.visibility(open.is_hidden)}</>}
-          foot={actionButton(open, false, () => setOpen(null))}
-        >
-          <blockquote style={{ margin: 0, padding: '16px 18px', background: 'var(--surface-2)', border: '1px solid var(--line)', borderRadius: 'var(--radius)', fontSize: 15, lineHeight: 1.6 }}>
-            {open.comment || <span className="muted">The customer left a rating without a written review.</span>}
-          </blockquote>
-          <section className="detail-section" style={{ marginTop: 24 }}>
-            <h3>Details</h3>
-            <dl className="dl">
-              <dt>Customer</dt><dd>{open.customer.name || '—'}</dd>
-              <dt>Service</dt><dd>{open.service.name || '—'}</dd>
-              <dt>Vendor</dt><dd>{open.service.vendor || '—'}</dd>
-              <dt>Order</dt><dd><span className="ref">{open.order_reference || '—'}</span></dd>
-              <dt>Rating</dt><dd>{open.rating} out of 5</dd>
-              <dt>Written</dt><dd>{fmt.dateTime(open.created_at)}</dd>
-              {open.is_hidden && <><dt>Hidden</dt><dd>{fmt.dateTime(open.hidden_at)}</dd></>}
-            </dl>
-          </section>
-        </Drawer>
-      )}
       {confirmEl}
     </>
+  )
+}
+
+/** /admin/reviews/:id — one review (hidden ones included), with Hide / Restore. */
+export function ReviewPage() {
+  const { id } = useParams()
+  const toast = useToast()
+  const [confirm, confirmEl] = useConfirm()
+  const res = useApi(`/admin/reviews/${id}`)
+  const r = res.data?.data
+  return (
+    <DetailPage
+      section="Reviews" sectionTo="/admin/reviews" eyebrow="Review" title={r ? (r.service.name || 'Review') : undefined}
+      chipsEl={r && <><Stars rating={r.rating} /> {chips.visibility(r.is_hidden)}</>}
+      actions={r && (r.is_hidden
+        ? <button className="btn btn-secondary" type="button" onClick={() => reviewAction(confirm, toast, r, res.reload)}><Icon name="eye" />Restore</button>
+        : <button className="btn btn-ghost" type="button" onClick={() => reviewAction(confirm, toast, r, res.reload)}><Icon name="eyeOff" />Hide</button>)}
+      error={res.error} onRetry={res.reload} loading={!r}
+    >
+      {r && (
+        <div className="record-cols" style={{ marginTop: -34 }}>
+          <section className="detail-section">
+            <h3>Review</h3>
+            <blockquote style={{ margin: 0, padding: '16px 18px', background: 'var(--surface-2)', border: '1px solid var(--line)', borderRadius: 'var(--radius)', fontSize: 15, lineHeight: 1.6 }}>
+              {r.comment || <span className="muted">The customer left a rating without a written review.</span>}
+            </blockquote>
+          </section>
+          <section className="detail-section">
+            <h3>Details</h3>
+            <dl className="dl">
+              <dt>Customer</dt><dd>{r.customer.name || '—'}</dd>
+              <dt>Service</dt><dd>{r.service.name || '—'}</dd>
+              <dt>Vendor</dt><dd>{r.service.vendor || '—'}</dd>
+              <dt>Order</dt><dd><span className="ref">{r.order_reference || '—'}</span></dd>
+              <dt>Rating</dt><dd>{r.rating} out of 5</dd>
+              <dt>Written</dt><dd>{fmt.dateTime(r.created_at)}</dd>
+              {r.is_hidden && <><dt>Hidden</dt><dd>{fmt.dateTime(r.hidden_at)}</dd></>}
+            </dl>
+          </section>
+        </div>
+      )}
+      {confirmEl}
+    </DetailPage>
   )
 }
 

@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
  * The database keeps the relative path (e.g. "providers/12/logo/Ab3….webp").
  *
  * Folders:  services/{service id}  · providers/{user id}/logo  · providers/{user id}/portfolio
- *           avatars/{user id}  · categories/{id}  · packages/{id}
+ *           avatars/{user id}  · categories/{id}  · packages/{id}  · event-types/{id}
  *
  * Older records may still hold a full https link (sample data from before uploads existed);
  * those keep working through url() and are never deleted from anywhere.
@@ -85,7 +85,8 @@ class ImageStore
         if (User::withTrashed()->where('business_logo', $path)->orWhere('avatar', $path)->exists()) {
             return true;
         }
-        if (DB::table('categories')->where('image_url', $path)->exists() || DB::table('packages')->where('image_url', $path)->exists()) {
+        if (DB::table('categories')->where('image_url', $path)->exists() || DB::table('packages')->where('image_url', $path)->exists()
+            || DB::table('event_types')->where('image_url', $path)->exists()) {
             return true;
         }
 

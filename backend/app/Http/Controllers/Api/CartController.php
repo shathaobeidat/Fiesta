@@ -75,21 +75,40 @@ class CartController extends Controller
         $package = $this->packages->findPackage($data['package_id'], $user);
         abort_unless($package && $package->type === 'fiesta', 404);
 
-        $this->packages->quote($package, $data); // throws a readable error if anything cannot be booked
+        $dated = ! empty($data['event_date']);
+        // With a date: fully checked now. Without (the usual case): its prices are checked now,
+        // the date, time and area are chosen and checked at Checkout.
+        $this->packages->quote($package, $dated ? $data : null);
+
+        // The same package already waiting for Checkout is not added twice.
+        if (! $dated) {
+            $existing = $user->cartItems()->where('item_type', 'package')->where('package_id', $package->id)->whereNull('event_date')->first();
+            if ($existing) {
+                return response()->json([
+                    'message' => 'This package is already in your bag.',
+                    'data' => $this->packageLine($existing, $user),
+                    'meta' => ['cart_count' => $user->cartItems()->count(), 'merged' => true],
+                ]);
+            }
+        }
 
         $item = $user->cartItems()->create([
             'item_type' => 'package',
             'package_id' => $package->id,
-            'event_date' => $data['event_date'],
-            'start_time' => $data['event_time'].':00', // the event time; each service gets its own slot
+            'event_date' => $dated ? $data['event_date'] : null,
+            'start_time' => $dated ? $data['event_time'].':00' : null, // the event time; each service starts then
             'quantity' => 1,
             'guest_count' => $package->guest_count,
-            'delivery_area' => $data['delivery_area'],
-            'event_address' => $data['event_address'],
+            'delivery_area' => $dated ? $data['delivery_area'] : null,
+            'event_address' => $data['event_address'] ?? null, // optional: Checkout asks for the event location
             'notes' => $data['notes'] ?? null,
         ]);
 
-        return response()->json(['message' => 'Package added to your bag.', 'data' => $this->packageLine($item, $user)], 201);
+        return response()->json([
+            'message' => 'Package added to your bag.',
+            'data' => $this->packageLine($item, $user),
+            'meta' => ['cart_count' => $user->cartItems()->count(), 'merged' => false], // the header's bag count
+        ], 201);
     }
 
     public function update(CartItemRequest $request, int $id): JsonResponse
@@ -160,8 +179,9 @@ class CartController extends Controller
                 'image_url' => $package->image_url,
                 'guest_count' => $package->guest_count,
             ] : null,
-            'event_date' => $item->event_date->toDateString(),
-            'event_time' => substr((string) $item->start_time, 0, 5),
+            // Empty until Checkout for packages added in one click.
+            'event_date' => $item->event_date?->toDateString(),
+            'event_time' => $item->start_time ? substr((string) $item->start_time, 0, 5) : null,
             'delivery_area' => $item->delivery_area,
             'event_address' => $item->event_address,
             'notes' => $item->notes,

@@ -21,7 +21,8 @@ import './Checkout.css'
  *   Each service is booked to start at the event time, which must be within Fiesta's working hours.
  *   The date is picked on a calendar that greys out days any service in the bag can't take
  *   (blocked dates, monthly blocks, notice, full days); the backend checks again.
- * - Packages keep their own date and are paid as they are.
+ * - Packages added in one click (no date yet) take the same event as the services (2026-12-11).
+ *   Older package lines that carry their own date keep it.
  * - Prices, times and availability all come from the backend (POST /checkout/preview); the page computes nothing.
  * - Full payment in one go on Stripe's hosted page (no deposit). Bookings are confirmed only after Stripe confirms.
  */
@@ -74,9 +75,14 @@ export default function Checkout() {
   useEffect(() => { loadCart() }, [loadCart])
 
   const lines = useMemo(() => cart.data?.data ?? [], [cart.data])
-  const hasServices = lines.some((l) => l.type === 'service')
+  // Lines that take the Checkout event: services, and packages added without a date.
+  const hasServices = lines.some((l) => l.type === 'service' || (l.type === 'package' && !l.event_date))
   const ids = useMemo(() => lines.map((l) => l.id), [lines])
-  const serviceIds = useMemo(() => [...new Set(lines.filter((l) => l.type === 'service' && l.service).map((l) => l.service.id))], [lines])
+  // The calendar greys out days any of these can't take (the services of undated packages included).
+  const serviceIds = useMemo(() => [...new Set(lines.flatMap((l) => {
+    if (l.type === 'service') return l.service ? [l.service.id] : []
+    return l.event_date ? [] : (l.services ?? []).map((s) => s.service.id)
+  }))], [lines])
   const hours = areas.data?.data?.working_hours ?? { open: '10:00', close: '23:00' }
 
   const errors = {
@@ -150,10 +156,10 @@ export default function Checkout() {
   if (cart.error) return <div className="fx-page"><div className="fx-container"><StateBlock tone="error" icon="!" title={t('common.error')} action={<Button size="sm" variant="ghost" onClick={loadCart}>{t('common.retry')}</Button>} /></div></div>
   if (lines.length === 0) return <Navigate to="/bag" replace />
 
-  // Per-line result: from the preview for service lines (needs the event), from the bag for packages.
+  // Per-line result: from the preview for lines that take the event, from the bag for packages with their own date.
   const result = Object.fromEntries((preview.data?.lines ?? []).map((l) => [l.id, l]))
   const lineState = (l) => {
-    if (l.type === 'package' || !hasServices) return { available: l.available, problem: l.problem, total: l.total }
+    if ((l.type === 'package' && l.event_date) || !hasServices) return { available: l.available, problem: l.problem, total: l.total }
     const r = result[l.id]
     return r ? { available: r.available, problem: r.problem, total: r.total, delivery: r.delivery_fee, start: r.start_time, end: r.end_time } : null
   }
@@ -233,7 +239,10 @@ export default function Checkout() {
                             {extras.length > 0 && <span>{extras.join(' · ')}</span>}
                           </p>
                         )}
-                        {isPackage && <p className="co-line__when"><CalendarIcon /> {t('checkout.ownDate', { date: formatDate(l.event_date, lang), time: formatTime(l.event_time, lang) })}</p>}
+                        {isPackage && l.event_date && <p className="co-line__when"><CalendarIcon /> {t('checkout.ownDate', { date: formatDate(l.event_date, lang), time: formatTime(l.event_time, lang) })}</p>}
+                        {isPackage && !l.event_date && s?.available && event.event_date && event.event_time && (
+                          <p className="co-line__when"><CalendarIcon /> {formatDate(event.event_date, lang)} · {t('checkout.arrivesAt', { from: formatTime(event.event_time, lang) })}</p>
+                        )}
                         {!isPackage && s?.start && (
                           <p className="co-line__when"><CalendarIcon /> {formatDate(event.event_date, lang)} · {s.end ? t('checkout.arrives', { from: formatTime(s.start, lang), to: formatTime(s.end, lang) }) : t('checkout.arrivesAt', { from: formatTime(s.start, lang) })}</p>
                         )}

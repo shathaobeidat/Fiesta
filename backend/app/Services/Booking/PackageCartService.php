@@ -16,10 +16,12 @@ use Illuminate\Validation\ValidationException;
  * A package in the bag is ONE line; at checkout it becomes one booking per service
  * (approved 2026-12-04). This class prices and schedules the whole package.
  *
- * Scheduling (option A): the customer gives ONE event time. For each service the
- * provider's nearest free slot on the event day that starts AT OR BEFORE that time
- * is used. If a service has no such slot, the package cannot be added and the
- * customer is told which service is the problem.
+ * Scheduling: every service starts at the event time (within working hours), if the provider
+ * can take it that day; otherwise the customer is told which service is the problem.
+ *
+ * Since 2026-12-11 a package is added to the bag in one click, without a date: it takes the
+ * Checkout event (date, time, area), like the bag's services. Until then only its prices are
+ * shown (no delivery, no times). Older lines that already carry their own date keep it.
  *
  * Provider limits are respected inside the package too: two services of the same
  * provider on the same day use two of that provider's daily/weekly places.
@@ -48,10 +50,12 @@ class PackageCartService
     /**
      * Prices and schedules every service of the package, or throws a readable error.
      *
-     * @param  array{event_date:string, event_time:string, delivery_area:string}  $choices
+     * @param  array{event_date:string, event_time:string, delivery_area:string}|null  $choices
+     *         null = prices only (a package in the bag before Checkout: no times, no delivery)
+     * @param  array<int,int>  $placesUsed  provider id => places already taken that day by this checkout
      * @return array{lines: array, totals: array}
      */
-    public function quote(Package $package, array $choices): array
+    public function quote(Package $package, ?array $choices, array &$placesUsed = []): array
     {
         $items = $package->items->sortBy('id')->values(); // stable order: the first service of a provider carries its delivery fee
         if ($items->isEmpty()) {
@@ -67,19 +71,18 @@ class PackageCartService
             ]);
         }
 
-        $date = CarbonImmutable::createFromFormat('Y-m-d', $choices['event_date'], config('fiesta.timezone'))->startOfDay();
-        $eventTime = substr($choices['event_time'], 0, 5);
+        $date = $choices ? CarbonImmutable::createFromFormat('Y-m-d', $choices['event_date'], config('fiesta.timezone'))->startOfDay() : null;
+        $eventTime = $choices ? substr($choices['event_time'], 0, 5) : null;
 
         $lines = [];
         $deliveryCharged = []; // vendor_id => true once that provider's delivery fee is counted
-        $placesUsed = [];      // vendor_id => places this package already takes that day/week
 
         foreach ($items as $item) {
             $service = $item->service;
             $vendorId = $service->vendor_id;
 
-            $quote = $this->pricing->quotePackageItem($item, $choices['delivery_area'], ! isset($deliveryCharged[$vendorId]));
-            $slot = $this->pickSlot($service, $date, $eventTime, $placesUsed[$vendorId] ?? 0);
+            $quote = $this->pricing->quotePackageItem($item, $choices['delivery_area'] ?? null, ! isset($deliveryCharged[$vendorId]));
+            $slot = $date ? $this->pickSlot($service, $date, $eventTime, $placesUsed[$vendorId] ?? 0) : ['start' => null, 'end' => null];
 
             $deliveryCharged[$vendorId] = true;
             $placesUsed[$vendorId] = ($placesUsed[$vendorId] ?? 0) + 1;
@@ -122,8 +125,11 @@ class PackageCartService
         ];
     }
 
-    /** Live status of a package line for the bag page (never throws). */
-    public function describe(CartItem $item, User $customer): array
+    /**
+     * Live status of a package line (never throws). $event = the Checkout event, used by lines
+     * without their own date; without it such a line shows its prices only.
+     */
+    public function describe(CartItem $item, User $customer, ?array $event = null, array &$placesUsed = []): array
     {
         $package = $this->findPackage((int) $item->package_id, $customer);
 
@@ -132,19 +138,28 @@ class PackageCartService
         }
 
         try {
-            return ['available' => true, 'problem' => null, 'package' => $package, 'quote' => $this->quote($package, $this->choices($item))];
+            return ['available' => true, 'problem' => null, 'package' => $package, 'quote' => $this->quote($package, $this->choices($item, $event), $placesUsed)];
         } catch (ValidationException $e) {
             return ['available' => false, 'problem' => collect($e->errors())->flatten()->first(), 'package' => $package, 'quote' => null];
         }
     }
 
-    public function choices(CartItem $item): array
+    /** The line's own event, or the Checkout event for a line added without a date (null = not chosen yet). */
+    public function choices(CartItem $item, ?array $event = null): ?array
     {
-        return [
-            'event_date' => $item->event_date->toDateString(),
-            'event_time' => substr((string) $item->start_time, 0, 5),
-            'delivery_area' => (string) $item->delivery_area,
-        ];
+        if ($item->event_date) {
+            return [
+                'event_date' => $item->event_date->toDateString(),
+                'event_time' => substr((string) $item->start_time, 0, 5),
+                'delivery_area' => (string) $item->delivery_area,
+            ];
+        }
+
+        return $event ? [
+            'event_date' => $event['event_date'],
+            'event_time' => substr($event['event_time'], 0, 5),
+            'delivery_area' => $event['delivery_area'],
+        ] : null;
     }
 
     /** Latest free slot of the day that starts at or before the event time. */

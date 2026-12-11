@@ -200,17 +200,22 @@ Route::prefix('admin')->group(function () {
 
         // 4. Categories and event types (no hard delete: deactivate instead)
         Route::get('categories', [CategoryController::class, 'index']);
+        Route::get('categories/{id}', [CategoryController::class, 'show'])->whereNumber('id');
         Route::post('categories', [CategoryController::class, 'store']);
         Route::put('categories/{id}', [CategoryController::class, 'update']);
         Route::patch('categories/{id}/status', [CategoryController::class, 'updateStatus']);
 
         Route::get('event-types', [EventTypeController::class, 'index']);
+        Route::get('event-types/{id}', [EventTypeController::class, 'show'])->whereNumber('id');
         Route::post('event-types', [EventTypeController::class, 'store']);
+        Route::post('event-types/{id}/image', [EventTypeController::class, 'storeImage'])->whereNumber('id');
+        Route::delete('event-types/{id}/image', [EventTypeController::class, 'destroyImage'])->whereNumber('id');
         Route::put('event-types/{id}', [EventTypeController::class, 'update']);
         Route::patch('event-types/{id}/status', [EventTypeController::class, 'updateStatus']);
 
         // 4b. Services (read-only monitoring; providers manage their own services)
         Route::get('services', [AdminServiceController::class, 'index']);
+        Route::get('services/{id}', [AdminServiceController::class, 'show'])->whereNumber('id');
 
         // 5. Orders (read-only monitoring)
         Route::get('orders', [OrderController::class, 'index']);
@@ -218,10 +223,13 @@ Route::prefix('admin')->group(function () {
 
         // 6. Finance
         Route::get('transactions', [TransactionController::class, 'index']);
+        Route::get('transactions/{transaction}', [TransactionController::class, 'show'])->whereNumber('transaction');
         Route::patch('transactions/{transaction}/payout', [TransactionController::class, 'recordPayout']);
+        Route::post('transactions/{transaction}/pay-out', [TransactionController::class, 'payOutEarning'])->whereNumber('transaction');
 
         // 7. Reviews (hide = soft delete, restore = un-hide)
         Route::get('reviews', [ReviewController::class, 'index']);
+        Route::get('reviews/{id}', [ReviewController::class, 'show'])->whereNumber('id');
         Route::delete('reviews/{review}', [ReviewController::class, 'destroy']);
         Route::patch('reviews/{review}/restore', [ReviewController::class, 'restore'])->withTrashed();
 

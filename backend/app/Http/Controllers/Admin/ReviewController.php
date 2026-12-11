@@ -51,6 +51,12 @@ class ReviewController extends Controller
         );
     }
 
+    /** GET /api/admin/reviews/{id} — one review (hidden ones included) for its full page. */
+    public function show(int $id): ReviewResource
+    {
+        return new ReviewResource(Review::withTrashed()->with(['customer', 'service.vendor', 'orderItem.order'])->findOrFail($id));
+    }
+
     public function destroy(Review $review): JsonResponse
     {
         $review->delete();

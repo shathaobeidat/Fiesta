@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import '../vendor/chart.umd.js' // Chart.js 4.4.7, the same copy the previous admin used (sets window.Chart)
 import { api } from '../../lib/api.js'
-import { ErrorState, EmptyState, Icon, Money, Skeleton, STAGES, STAGE_LABELS, Stage, StatCard, chips, errorMessage, fmt, isoDate, useAdmin, useFilters } from '../ui.jsx'
-import { OrderDrawer } from './Money.jsx'
+import { ErrorState, EmptyState, Icon, Money, Skeleton, STAGES, STAGE_LABELS, Stage, StatCard, chips, errorMessage, fmt, isoDate, useAdmin, useFilters, useOpenRecord } from '../ui.jsx'
 
 /* Dashboard — same KPIs, charts, date ranges and recent orders as the previous admin (dashboard.js). */
 
@@ -49,7 +48,7 @@ export default function Dashboard() {
   const [customDraft, setCustomDraft] = useState({ date_from: f.date_from || '', date_to: f.date_to || '' })
   const [state, setState] = useState({ loading: true, error: null, data: null })
   const [tick, setTick] = useState(0)
-  const [open, setOpen] = useState(null)
+  const open = useOpenRecord() // an order opens on its own page
   const rootRef = useRef(null)
   const salesRef = useRef(null)
   const stagesRef = useRef(null)
@@ -256,7 +255,7 @@ export default function Dashboard() {
                 <thead><tr><th scope="col">Reference</th><th scope="col">Customer</th><th scope="col" className="hide-sm">Date</th><th scope="col" className="num">Amount</th><th scope="col">Payment</th><th scope="col" className="hide-sm">Fulfillment</th></tr></thead>
                 <tbody>
                   {!d ? Array.from({ length: 5 }, (_, r) => <tr key={r}>{Array.from({ length: 6 }, (__, i) => <td key={i}><Skeleton w={['w-80', 'w-60', 'w-40', 'w-60', 'w-25'][i % 5]} /></td>)}</tr>) : d.recent_orders.map((o) => (
-                    <tr key={o.id} className="is-clickable" tabIndex={0} aria-label={`Open order ${o.reference}`} onClick={() => setOpen(o)} onKeyDown={(e) => { if (e.key === 'Enter') setOpen(o) }}>
+                    <tr key={o.id} className="is-clickable" tabIndex={0} aria-label={`Open order ${o.reference}`} onClick={() => open(`orders/${o.id}`)} onKeyDown={(e) => { if (e.key === 'Enter') open(`orders/${o.id}`) }}>
                       <td><span className="ref">{o.reference}</span></td>
                       <td><div className="cell-main">{o.customer?.name || '—'}</div><div className="cell-sub">{o.service_name}{o.vendor && ` · ${o.vendor}`}</div></td>
                       <td className="hide-sm nowrap"><div>{fmt.date(o.created_at)}</div><div className="cell-sub">{fmt.time(o.created_at)}</div></td>
@@ -271,7 +270,6 @@ export default function Dashboard() {
           )}
         </div>
       </section>
-      {open && <OrderDrawer id={open.id} reference={open.reference} onClose={() => setOpen(null)} />}
     </div>
   )
 }

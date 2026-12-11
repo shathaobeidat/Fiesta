@@ -133,7 +133,17 @@ export function TrashIcon({ size = 16 }) {
   )
 }
 
-/* Small four-point sparkle (AI Planner). */
+/* Gift box (AI Planner link in the header). */
+export function GiftIcon({ size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...base}>
+      <path d="M4 10.5h16v3H4zM5.5 13.5V20h13v-6.5M12 10.5V20" />
+      <path d="M12 10.5c-1.4-2.6-3.2-4.2-4.7-3.6-1.3.5-1 2.6 1 3.1 1.1.3 2.4.5 3.7.5ZM12 10.5c1.4-2.6 3.2-4.2 4.7-3.6 1.3.5 1 2.6-1 3.1-1.1.3-2.4.5-3.7.5Z" />
+    </svg>
+  )
+}
+
+/* Small four-point sparkle. */
 export function SparkleIcon({ size = 16 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...base}>

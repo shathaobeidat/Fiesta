@@ -106,7 +106,10 @@ class PricingService
         $units = (int) $item->quantity;
         $baseFils = $originalFils * $units;
         $discountFils = max(0, ($originalFils - $agreedFils) * $units);
-        $zone = $this->deliveryZone($service, $deliveryArea); // the provider must serve the area, even if the fee is not charged here
+        // Without an area (a package in the bag before Checkout) only the prices are known; delivery comes at Checkout.
+        $zone = trim((string) $deliveryArea) === ''
+            ? ['area' => null, 'area_ar' => null, 'fee' => 0]
+            : $this->deliveryZone($service, $deliveryArea); // the provider must serve the area, even if the fee is not charged here
         $deliveryFils = $chargeDelivery ? Money::toFils($zone['fee']) : 0;
 
         return [

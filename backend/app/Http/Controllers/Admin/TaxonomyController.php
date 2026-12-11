@@ -49,6 +49,12 @@ abstract class TaxonomyController extends Controller
         );
     }
 
+    /** GET one record (the admin's full-page editor). */
+    public function show(int $id): JsonResponse
+    {
+        return response()->json(['data' => new TaxonomyResource($this->model::withCount('services')->findOrFail($id))]);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate($this->rules());

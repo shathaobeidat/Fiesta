@@ -3,7 +3,7 @@ import { useI18n } from '../../i18n/I18nContext.jsx'
 import { formatDate } from '../../lib/format.js'
 import { Empty, LoadGate, Metric, PageHead, Pagination, Panel, useMoney, useVendorApi } from '../vendorUi.jsx'
 
-const STATUSES = ['pending', 'available', 'failed']
+const STATUSES = ['pending', 'available', 'paid', 'failed'] // paid = Fiesta recorded the transfer (2026-12-11)
 
 /*
  * Earnings from Fiesta's ledger (vendor_earning rows, one per paid booking) and the payouts an

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useI18n } from '../i18n/I18nContext.jsx'
 import { useApi } from '../lib/useApi.js'
 import { ArrowIcon, SearchIcon } from '../components/Icons.jsx'
@@ -13,21 +13,31 @@ import './Services.css'
  * - Every available service is shown immediately; no "Load more".
  * - Two filters: service category and event type. They combine, and can be cleared.
  *   Search and sort are kept from the previous page (approved).
- * - Filters live in the address (?category=sweets&event_type=birthday), so links from the
- *   homepage open the page already filtered and the back button works.
+ * - Filters live in the address, so links from the homepage open the page already filtered and
+ *   the back button works. The occasion is part of the path (2026-12-12): /occasions/birthday;
+ *   the other filters stay in the query (?category=sweets&sort=…). Older ?event_type= links redirect.
  */
 export default function Services() {
   const { t, pick } = useI18n()
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const { occasion } = useParams()
   const category = params.get('category') ?? ''
-  const eventType = params.get('event_type') ?? ''
+  const eventType = occasion ?? ''
   const sort = params.get('sort') ?? 'recommended'
   const query = params.get('q') ?? ''
   const [q, setQ] = useState(query)
 
   const update = (changes) => {
     const next = new URLSearchParams(params)
-    Object.entries(changes).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)))
+    const { event_type: nextOccasion, ...rest } = changes
+    Object.entries(rest).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)))
+    if ('event_type' in changes) {
+      // The occasion is the path: /occasions/{slug}, or back to /services for all occasions.
+      const search = next.toString()
+      navigate(`${nextOccasion ? `/occasions/${nextOccasion}` : '/services'}${search ? `?${search}` : ''}`, { replace: true })
+      return
+    }
     setParams(next, { replace: true })
   }
 
@@ -53,7 +63,15 @@ export default function Services() {
   const filtered = Boolean(category || eventType || query)
   const clear = () => {
     setQ('')
-    setParams(sort !== 'recommended' ? { sort } : {}, { replace: true })
+    navigate(`/services${sort !== 'recommended' ? `?sort=${sort}` : ''}`, { replace: true })
+  }
+
+  // Older links (/services?event_type=birthday) open the cleaner address.
+  const legacy = params.get('event_type')
+  if (legacy) {
+    const rest = new URLSearchParams(params)
+    rest.delete('event_type')
+    return <Navigate to={`/occasions/${encodeURIComponent(legacy)}${rest.toString() ? `?${rest}` : ''}`} replace />
   }
 
   return (
