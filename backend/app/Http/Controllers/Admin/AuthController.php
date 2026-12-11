@@ -16,8 +16,7 @@ class AuthController extends Controller
 {
     public function login(Request $request): JsonResponse
     {
-        // Sanctum only starts a session for requests coming from the admin pages
-        // (a configured "stateful" domain). Anything else cannot sign in here.
+
         if (! $request->hasSession()) {
             return response()->json(['message' => 'Sign in from the Fiesta admin login page.'], 400);
         }
@@ -28,8 +27,6 @@ class AuthController extends Controller
             'remember' => ['sometimes', 'boolean'],
         ]);
 
-        // Only active admin accounts can sign in here. The same generic message is
-        // used for every failure so the response does not reveal which accounts exist.
         $attempt = [
             'email' => $credentials['email'],
             'password' => $credentials['password'],
@@ -43,7 +40,6 @@ class AuthController extends Controller
             ]);
         }
 
-        // Prevent session fixation.
         $request->session()->regenerate();
 
         return response()->json([
@@ -61,7 +57,7 @@ class AuthController extends Controller
         return response()->json(['message' => 'Signed out.']);
     }
 
-    /** The signed-in admin plus small counts used by the navigation badges. */
+
     public function me(Request $request): JsonResponse
     {
         return response()->json([
@@ -70,7 +66,7 @@ class AuthController extends Controller
                 'pending_vendor_applications' => User::vendors()->where('vendor_approval_status', 'pending')->count(),
                 // Paid bookings not completed yet (one order = one booking).
                 'orders_needing_follow_up' => Order::where('payment_status', 'paid')
-                    ->whereIn('status', [Order::STATUS_CONFIRMED, Order::STATUS_PREPARING, Order::STATUS_READY, Order::STATUS_IN_PROGRESS])
+                    ->whereIn('status', [Order::STATUS_ACTIVE, Order::STATUS_PREPARE, Order::STATUS_READY])
                     ->count(),
                 'currency' => config('fiesta.currency'),
             ],

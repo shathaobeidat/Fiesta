@@ -97,18 +97,10 @@ class CatalogApiTest extends TestCase
             'description' => 'A complete dessert table.',
             'price' => 4.5,
             'pricing_method' => 'per_person',
-            'pricing_unit' => 'per guest',
-            'images' => ['https://images.unsplash.com/photo-1'],
             'options' => [['key' => 'cake_centerpiece', 'name' => 'Centerpiece cake', 'name_ar' => 'كيكة رئيسية', 'price' => 30]],
         ], $overrides));
         $service->is_active = $overrides['is_active'] ?? true;
         $service->save();
-
-        $slots = [];
-        foreach (['sat', 'sun', 'mon', 'tue', 'wed', 'thu'] as $day) {
-            $slots[] = ['day' => $day, 'start' => '10:00', 'end' => '14:00', 'capacity' => 2];
-            $slots[] = ['day' => $day, 'start' => '16:00', 'end' => '20:00', 'capacity' => 2];
-        }
 
         ServiceRule::create(array_merge([
             'service_id' => $service->id,
@@ -117,14 +109,13 @@ class CatalogApiTest extends TestCase
             'advance_notice_days' => 3,
             'daily_limit' => 3,
             'weekly_limit' => 8,
-            'weekly_slots' => $slots,
         ], $rule));
 
         return $service->fresh();
     }
 
-    /** A booking that occupies capacity (or not, depending on its state). */
-    private function booking(Service $service, string $date, string $time, string $status = 'confirmed', ?string $expiresAt = null): void
+    /** A paid booking; it occupies capacity unless it was cancelled (and refunded). */
+    private function booking(Service $service, string $date, string $time, string $status = 'active'): void
     {
         $order = new Order(['customer_id' => $this->customer->id]);
         $order->forceFill([
@@ -132,8 +123,8 @@ class CatalogApiTest extends TestCase
             'vendor_id' => $service->vendor_id,
             'total_amount' => 100,
             'status' => $status,
-            'payment_status' => $status === 'pending_payment' || $status === 'expired' ? 'pending' : 'paid',
-            'expires_at' => $expiresAt,
+            'payment_status' => $status === 'cancelled' ? 'refunded' : 'paid',
+            'cancelled_at' => $status === 'cancelled' ? now() : null,
         ])->save();
 
         OrderItem::create([
@@ -274,33 +265,77 @@ class CatalogApiTest extends TestCase
             ->assertJsonPath('data.bookable', true);
     }
 
-    public function test_days_without_slots_and_blocked_days_are_not_bookable(): void
+    public function test_every_day_is_open_and_blocked_days_are_not_bookable(): void
     {
         $service = $this->service();
 
-        // 2027-01-08 is a Friday (no slots).
-        $this->getJson("/api/services/{$service->id}/availability?date=2027-01-08")->assertJsonPath('data.reason', 'closed');
+        // No weekly times any more: Friday 2027-01-08 is open like any other day, within working hours.
+        $this->getJson("/api/services/{$service->id}/availability?date=2027-01-08")
+            ->assertJsonPath('data.bookable', true)
+            ->assertJsonPath('data.hours.open', '10:00')
+            ->assertJsonPath('data.hours.close', '23:00');
 
         BlockedDate::create(['vendor_id' => $this->vendor->id, 'blocked_date' => '2027-01-09', 'reason' => 'Holiday']);
         $this->getJson("/api/services/{$service->id}/availability?date=2027-01-09")->assertJsonPath('data.reason', 'blocked');
+        // A one-time block covers only that date.
+        $this->getJson("/api/services/{$service->id}/availability?date=2027-02-09")->assertJsonPath('data.bookable', true);
     }
 
-    public function test_only_paid_bookings_take_capacity(): void
+    public function test_monthly_blocks_repeat_across_months_and_years_and_skip_missing_days(): void
+    {
+        $service = $this->service();
+        BlockedDate::create(['vendor_id' => $this->vendor->id, 'blocked_date' => '2027-01-15', 'repeat_monthly' => true]);
+        BlockedDate::create(['service_id' => $service->id, 'blocked_date' => '2027-01-31', 'repeat_monthly' => true]);
+
+        $blocked = fn (string $month) => collect($this->getJson("/api/services/{$service->id}/availability/month?month={$month}")->json('data.days'))
+            ->where('reason', 'blocked')->pluck('date')->all();
+
+        $this->assertSame(['2027-01-15', '2027-01-31'], $blocked('2027-01'));
+        $this->assertSame(['2027-02-15'], $blocked('2027-02'));            // no 31st in February: skipped
+        $this->assertSame(['2027-03-15', '2027-03-31'], $blocked('2027-03'));
+        $this->assertSame(['2027-04-15'], $blocked('2027-04'));            // 30 days
+        $this->assertSame(['2027-12-15', '2027-12-31'], $blocked('2027-12'));
+        $this->assertSame(['2028-01-15', '2028-01-31'], $blocked('2028-01')); // the next year too
+
+        // A rule applies from its own date on, and only to its own provider.
+        $other = $this->vendor();
+        $rival = $this->service(['vendor_id' => $other->id, 'name' => 'Rival table']);
+        $this->getJson("/api/services/{$rival->id}/availability?date=2027-02-15")->assertJsonPath('data.bookable', true);
+    }
+
+    public function test_checkout_calendar_closes_a_day_when_any_service_in_the_bag_is_blocked(): void
+    {
+        $table = $this->service();
+        $rival = $this->service(['vendor_id' => $this->vendor()->id, 'name' => 'Rival table']);
+        BlockedDate::create(['service_id' => $rival->id, 'blocked_date' => '2027-01-20', 'repeat_monthly' => true]);
+
+        $days = fn (string $month, array $ids) => collect($this->getJson('/api/availability/month?'.http_build_query(['month' => $month, 'service_ids' => $ids]))
+            ->assertOk()->json('data.days'))->keyBy('date');
+
+        $both = $days('2027-02', [$table->id, $rival->id]);
+        $this->assertCount(28, $both);
+        $this->assertFalse($both['2027-02-20']['bookable']);
+        $this->assertSame('blocked', $both['2027-02-20']['reason']);
+        $this->assertTrue($both['2027-02-21']['bookable']);
+        $this->assertTrue($days('2027-02', [$table->id])['2027-02-20']['bookable']); // the other service alone is open
+
+        $this->getJson('/api/availability/month?month=2027-02')->assertUnprocessable()->assertJsonValidationErrors('service_ids');
+    }
+
+    public function test_only_bookings_going_ahead_take_capacity(): void
     {
         $service = $this->service();
 
-        $this->booking($service, '2027-01-09', '10:00:00', 'confirmed');
-        $this->booking($service, '2027-01-09', '10:00:00', 'preparing');
-        $this->booking($service, '2027-01-09', '16:00:00', 'pending_payment', now()->addMinutes(20)->toDateTimeString()); // unpaid: reserves nothing
-        $this->booking($service, '2027-01-09', '16:00:00', 'expired');
+        $this->booking($service, '2027-01-09', '10:00:00', 'active');
+        $this->booking($service, '2027-01-09', '12:00:00', 'prepare');
+        $this->booking($service, '2027-01-09', '16:00:00', 'cancelled'); // cancelled and refunded: frees its place
 
         $day = $this->getJson("/api/services/{$service->id}/availability?date=2027-01-09")->assertOk()->json('data');
 
         $this->assertTrue($day['bookable']);
-        $this->assertSame(0, $this->slot($day, '10:00')['remaining']);
-        $this->assertFalse($this->slot($day, '10:00')['available']);
-        $this->assertSame(0, $this->slot($day, '16:00')['booked']);
-        $this->assertSame(1, $this->slot($day, '16:00')['remaining']); // capped by daily limit 3 − 2 = 1
+        $this->assertSame(1, $day['daily_remaining']); // daily limit 3 − 2 going ahead
+        $this->assertSame(2, $day['slots'][0]['booked']);
+        $this->assertSame(1, $day['slots'][0]['remaining']);
     }
 
     public function test_daily_and_weekly_limits_are_enforced(): void
@@ -328,9 +363,8 @@ class CatalogApiTest extends TestCase
         $this->assertCount(31, $days);
         $byDate = collect($days)->keyBy('date');
         $this->assertSame('too_soon', $byDate['2027-01-03']['reason']);
-        $this->assertSame('closed', $byDate['2027-01-08']['reason']);
+        $this->assertTrue($byDate['2027-01-08']['bookable']); // Friday: open (no weekly times)
         $this->assertTrue($byDate['2027-01-09']['bookable']);
-        $this->assertSame(2, $byDate['2027-01-09']['free_slots']);
     }
 
     // ---- Packages ------------------------------------------------------------

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\CheckoutAttempt;
 use App\Models\FinancialTransaction;
 use App\Models\Order;
 use App\Models\Service;
@@ -59,7 +60,7 @@ class BookingFlowTest extends TestCase
 
         $this->service = new Service([
             'vendor_id' => $this->vendor->id, 'category_id' => $category->id,
-            'name' => 'Styled Dessert Table', 'price' => 4.5, 'pricing_method' => 'per_person', 'pricing_unit' => 'per guest',
+            'name' => 'Styled Dessert Table', 'price' => 4.5, 'pricing_method' => 'per_person',
             'options' => [['key' => 'cake', 'name' => 'Centerpiece cake', 'price' => 30]],
         ]);
         $this->service->is_active = true;
@@ -67,8 +68,7 @@ class BookingFlowTest extends TestCase
 
         ServiceRule::create([
             'service_id' => $this->service->id, 'min_quantity' => 15, 'max_quantity' => 60, 'advance_notice_days' => 3,
-            'daily_limit' => 5, 'weekly_limit' => 20,
-            'weekly_slots' => [['day' => 'sat', 'start' => '16:00', 'end' => '20:00', 'capacity' => 1]],
+            'daily_limit' => 1, 'weekly_limit' => 20, // one booking a day (it used to be one Saturday time)
         ]);
     }
 
@@ -157,26 +157,28 @@ class BookingFlowTest extends TestCase
     public function test_the_provider_moves_a_paid_booking_forward_and_can_cancel(): void
     {
         $group = $this->checkout();
-        $order = Order::where('checkout_group', $group)->sole();
 
-        // Unpaid bookings are not shown to the provider.
+        // Not paid yet: there is no booking at all, so the provider sees nothing.
+        $this->assertSame(0, Order::where('checkout_group', $group)->count());
         $this->actingAs($this->vendor)->getJson('/api/vendor/bookings')->assertOk()->assertJsonCount(0, 'data');
         $this->webhook('checkout.session.completed', $this->stripe->markPaid(array_key_last($this->stripe->sessions)))->assertNoContent();
+        $order = Order::where('checkout_group', $group)->sole();
 
         $this->actingAs($this->vendor)->getJson('/api/vendor/bookings')->assertOk()
             ->assertJsonPath('data.0.id', $order->id)
-            ->assertJsonPath('data.0.next_status', 'preparing')
+            ->assertJsonPath('data.0.next_status', 'prepare')
             ->assertJsonPath('data.0.map_url', 'https://www.google.com/maps/search/?api=1&query=31.95,35.91');
 
-        // Only the next stage, one step at a time; "in progress" waits for the event day.
+        // Only the next stage, one step at a time: Preparing → Ready → Completed (on the event day).
         $this->actingAs($this->vendor)->patchJson("/api/vendor/bookings/{$order->id}/status", ['status' => 'ready'])->assertUnprocessable();
-        $this->actingAs($this->vendor)->patchJson("/api/vendor/bookings/{$order->id}/status", ['status' => 'preparing'])->assertOk()->assertJsonPath('data.status', 'preparing');
-        $this->actingAs($this->vendor)->patchJson("/api/vendor/bookings/{$order->id}/status", ['status' => 'ready'])->assertOk()->assertJsonPath('data.next_status', 'in_progress');
+        $this->actingAs($this->vendor)->patchJson("/api/vendor/bookings/{$order->id}/status", ['status' => 'prepare'])->assertOk()->assertJsonPath('data.status', 'prepare');
+        $this->actingAs($this->vendor)->patchJson("/api/vendor/bookings/{$order->id}/status", ['status' => 'ready'])->assertOk()->assertJsonPath('data.next_status', 'delivered');
+        $this->actingAs($this->vendor)->patchJson("/api/vendor/bookings/{$order->id}/status", ['status' => 'delivered'])->assertUnprocessable();
         $this->actingAs($this->vendor)->patchJson("/api/vendor/bookings/{$order->id}/status", ['status' => 'in_progress'])->assertUnprocessable();
         $this->assertNotNull($order->fresh()->ready_at);
 
         // Other providers and customers cannot touch it.
-        $this->actingAs($this->user('vendor'))->patchJson("/api/vendor/bookings/{$order->id}/status", ['status' => 'in_progress'])->assertNotFound();
+        $this->actingAs($this->user('vendor'))->patchJson("/api/vendor/bookings/{$order->id}/status", ['status' => 'delivered'])->assertNotFound();
         $this->actingAs($this->customer)->getJson('/api/vendor/bookings')->assertForbidden();
 
         // Cancel: full refund, shown under "cancelled".
@@ -199,8 +201,8 @@ class BookingFlowTest extends TestCase
         $this->actingAs($this->customer)->postJson('/api/cart', $this->line(['event_date' => '2027-01-03']))
             ->assertUnprocessable()->assertJsonValidationErrors('start_time'); // too soon
 
-        $this->actingAs($this->customer)->postJson('/api/cart', $this->line(['start_time' => '10:00']))
-            ->assertUnprocessable()->assertJsonValidationErrors('start_time'); // no such slot
+        $this->actingAs($this->customer)->postJson('/api/cart', $this->line(['start_time' => '09:00']))
+            ->assertUnprocessable()->assertJsonValidationErrors('start_time'); // before the working hours (10:00–23:00)
 
         $this->actingAs($this->customer)->postJson('/api/cart', $this->line())->assertCreated();
 
@@ -210,19 +212,41 @@ class BookingFlowTest extends TestCase
             ->assertJsonPath('meta.count', 1)
             ->assertJsonPath('meta.total', '168.000')
             ->assertJsonPath('data.0.available', true)
-            ->assertJsonPath('data.0.end_time', '20:00');
+            ->assertJsonPath('data.0.end_time', null); // only hourly services have an end time
     }
 
     // ---- Checkout & payment ---------------------------------------------------
 
-    public function test_checkout_creates_independent_bookings_with_snapshots_and_commission(): void
+    public function test_checkout_opens_a_payment_page_and_keeps_the_bag_until_paid(): void
     {
         $group = $this->checkout();
 
+        // No booking and no reservation before payment: the line stays in the bag.
+        $this->assertSame(0, Order::count());
+        $this->assertSame(1, $this->customer->cartItems()->count());
+        $attempt = CheckoutAttempt::where('checkout_group', $group)->sole();
+        $this->assertSame('open', $attempt->status);
+        $this->assertSame('168.000', (string) $attempt->amount);
+        $this->assertSame('cs_test_1', $attempt->stripe_session_id);
+
+        // One line per booking, charged in USD at the fixed rate (168.000 JOD × 1.41 = 236.88 USD); the booking stays in JOD.
+        $line = $this->stripe->created[0]['params']['line_items'][0];
+        $this->assertSame('usd', $line['price_data']['currency']);
+        $this->assertSame(23688, $line['price_data']['unit_amount']);
+        $this->assertStringEndsWith('/bag?payment=cancelled', $this->stripe->created[0]['params']['cancel_url']);
+
+        $this->actingAs($this->customer)->getJson('/api/me/bookings')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_a_paid_checkout_creates_independent_bookings_with_snapshots_and_commission(): void
+    {
+        $group = $this->checkout();
+        $this->webhook('checkout.session.completed', $this->stripe->markPaid('cs_test_1'))->assertNoContent();
+
         $order = Order::with('item')->where('checkout_group', $group)->sole();
 
-        $this->assertSame('pending_payment', $order->status);
-        $this->assertSame('pending', $order->payment_status);
+        $this->assertSame('active', $order->status);
+        $this->assertSame('paid', $order->payment_status);
         $this->assertSame($this->vendor->id, $order->vendor_id);
         $this->assertSame('165.000', $order->subtotal);
         $this->assertSame('3.000', $order->delivery_fee);
@@ -232,16 +256,12 @@ class BookingFlowTest extends TestCase
         $this->assertSame('Pastel pink theme', $order->notes);
         $this->assertSame('4.500', $order->item->unit_price_snapshot);
         $this->assertSame(30, $order->item->quantity);
-        $this->assertSame('20:00:00', $order->item->end_time);
+        $this->assertNull($order->item->end_time); // only hourly services have an end time
 
-        // One line per booking, charged in USD at the fixed rate (168.000 JOD × 1.41 = 236.88 USD); the booking stays in JOD.
-        $line = $this->stripe->created[0]['params']['line_items'][0];
-        $this->assertSame('usd', $line['price_data']['currency']);
-        $this->assertSame(23688, $line['price_data']['unit_amount']);
-        $this->assertSame('168.000', (string) $order->total_amount);
-
-        $this->assertSame(1, $order->paymentAttempts()->where('status', 'pending')->count());
+        // The paid line left the bag; the payment is recorded once, as paid.
         $this->assertSame(0, $this->customer->cartItems()->count());
+        $this->assertSame(1, $order->payments()->where('status', 'paid')->count());
+        $this->assertSame('paid', CheckoutAttempt::where('checkout_group', $group)->value('status'));
     }
 
     public function test_nothing_is_reserved_until_payment_succeeds(): void
@@ -271,12 +291,17 @@ class BookingFlowTest extends TestCase
         $winner = Order::where('checkout_group', $second)->sole();
         $loser = Order::where('checkout_group', $first)->sole();
 
-        $this->assertSame('confirmed', $winner->status);
-        $this->assertSame('expired', $loser->status);
+        $this->assertSame('active', $winner->status);
+        $this->assertSame('cancelled', $loser->status);
         $this->assertSame('refunded', $loser->payment_status);
+        $this->assertSame('The time was booked by another customer before this payment completed.', $loser->cancellation_reason);
         $this->assertSame([['payment_intent' => 'pi_test_cs_test_1', 'amount' => 168000]], $this->stripe->refunds);
         $this->assertSame(0, $loser->transactions()->where('type', 'platform_commission')->count());
 
+        // It is listed under Cancelled with its refund, never under Upcoming or Completed.
+        $this->actingAs($this->customer)->getJson('/api/me/bookings?filter=cancelled')->assertJsonPath('data.0.id', $loser->id);
+        $this->actingAs($this->customer)->getJson('/api/me/bookings?filter=completed')->assertJsonCount(0, 'data');
+        $this->actingAs($this->customer)->getJson('/api/me/bookings')->assertJsonCount(0, 'data');
         $this->actingAs($this->customer)->getJson("/api/me/bookings/{$loser->id}")
             ->assertOk()
             ->assertJsonPath('data.refund.status', 'refunded')
@@ -291,16 +316,15 @@ class BookingFlowTest extends TestCase
         $this->webhook('checkout.session.completed', $session)->assertNoContent();
         $this->webhook('checkout.session.completed', $session)->assertNoContent(); // Stripe may retry
 
-        $order = Order::where('checkout_group', $group)->sole();
-        $this->assertSame('confirmed', $order->status);
+        $order = Order::where('checkout_group', $group)->sole(); // one booking, not two
+        $this->assertSame('active', $order->status);
         $this->assertSame('paid', $order->payment_status);
-        $this->assertNotNull($order->confirmed_at);
-        $this->assertNull($order->expires_at);
+        $this->assertNotNull($order->active_at);
 
         $this->assertSame(1, FinancialTransaction::where('order_id', $order->id)->where('type', 'platform_commission')->count());
         $this->assertSame('16.500', FinancialTransaction::where('order_id', $order->id)->where('type', 'platform_commission')->value('amount'));
         $this->assertSame('151.500', FinancialTransaction::where('order_id', $order->id)->where('type', 'vendor_earning')->value('amount'));
-        $this->assertSame('pi_test_cs_test_1', $order->paymentAttempts()->where('status', 'paid')->value('stripe_payment_intent_id'));
+        $this->assertSame('pi_test_cs_test_1', $order->payments()->value('stripe_payment_intent_id'));
     }
 
     public function test_webhook_with_a_bad_signature_or_wrong_amount_changes_nothing(): void
@@ -308,10 +332,11 @@ class BookingFlowTest extends TestCase
         $group = $this->checkout();
 
         $this->webhook('checkout.session.completed', $this->stripe->markPaid('cs_test_1'), 'whsec_wrong')->assertStatus(400);
-        $this->assertSame('pending_payment', Order::where('checkout_group', $group)->value('status'));
-
         $this->webhook('checkout.session.completed', $this->stripe->markPaid('cs_test_1', 1000))->assertNoContent();
-        $this->assertSame('pending_payment', Order::where('checkout_group', $group)->value('status'));
+
+        $this->assertSame(0, Order::count());
+        $this->assertSame('open', CheckoutAttempt::where('checkout_group', $group)->value('status'));
+        $this->assertSame(1, $this->customer->cartItems()->count());
     }
 
     public function test_returning_from_stripe_confirms_even_without_webhook(): void
@@ -322,35 +347,37 @@ class BookingFlowTest extends TestCase
         $this->actingAs($this->customer)->getJson("/api/checkout/{$group}?session_id=cs_test_1")
             ->assertOk()
             ->assertJsonPath('data.paid', true)
-            ->assertJsonPath('data.bookings.0.status', 'confirmed')
+            ->assertJsonPath('data.bookings.0.status', 'active')
             ->assertJsonPath('data.bookings.0.provider.phone', '+962790000111');
     }
 
-    public function test_customer_can_open_a_new_payment_page_any_number_of_times(): void
+    public function test_a_new_checkout_closes_the_older_page_so_the_bag_is_paid_once(): void
     {
-        $group = $this->checkout();
+        $this->checkout();
+        $second = $this->actingAs($this->customer)->postJson('/api/checkout', ['location' => ['lat' => 31.95, 'lng' => 35.91]])->assertCreated()->json('data.checkout_group');
 
-        foreach ([2, 3, 4] as $page) {
-            $url = $this->actingAs($this->customer)->postJson("/api/checkout/{$group}/pay")->assertOk()->json('data.payment_url');
-            $this->assertStringEndsWith('cs_test_'.$page, $url);
-        }
+        $this->assertSame(['cs_test_1'], $this->stripe->expired);
+        $this->assertSame(['expired', 'open'], CheckoutAttempt::orderBy('id')->pluck('status')->all());
 
-        // Every older page was closed, so the booking can never be paid twice.
-        $this->assertSame(['cs_test_1', 'cs_test_2', 'cs_test_3'], $this->stripe->expired);
-        $order = Order::where('checkout_group', $group)->sole();
-        $this->assertSame(3, $order->paymentAttempts()->where('status', 'failed')->count());
-        $this->assertSame(1, $order->paymentAttempts()->where('status', 'pending')->count());
+        $this->webhook('checkout.session.completed', $this->stripe->markPaid('cs_test_2'))->assertNoContent();
+        $this->assertSame(1, Order::count());
+        $this->assertSame($second, Order::value('checkout_group'));
+        $this->assertSame(0, $this->customer->cartItems()->count());
     }
 
-    public function test_pay_again_is_refused_when_the_slot_was_taken_meanwhile(): void
+    public function test_leaving_the_stripe_page_keeps_the_bag_and_creates_nothing(): void
     {
         $group = $this->checkout();
-        $this->checkout($other = $this->user('customer'));
-        $this->webhook('checkout.session.completed', $this->stripe->markPaid('cs_test_2'));
 
-        $this->actingAs($this->customer)->postJson("/api/checkout/{$group}/pay")
-            ->assertUnprocessable()->assertJsonValidationErrors('payment');
-        $this->assertSame([], $this->stripe->refunds); // nobody was charged for nothing
+        $this->webhook('checkout.session.expired', array_merge($this->stripe->sessions['cs_test_1'], ['status' => 'expired']))->assertNoContent();
+
+        $this->assertSame('expired', CheckoutAttempt::where('checkout_group', $group)->value('status'));
+        $this->assertSame(0, Order::count());
+        $this->assertSame(1, $this->customer->cartItems()->count());
+        $this->actingAs($this->customer)->getJson('/api/me/bookings?filter=upcoming')->assertJsonCount(0, 'data');
+        $this->actingAs($this->customer)->getJson('/api/me/bookings?filter=completed')->assertJsonCount(0, 'data');
+        $this->actingAs($this->customer)->getJson('/api/me/bookings?filter=cancelled')->assertJsonCount(0, 'data');
+        $this->actingAs($this->customer)->getJson('/api/me/bookings?filter=awaiting_payment')->assertUnprocessable();
     }
 
     public function test_checkout_without_stripe_keys_keeps_the_bag(): void
@@ -365,20 +392,18 @@ class BookingFlowTest extends TestCase
 
     // ---- Automation --------------------------------------------------------------
 
-    public function test_unpaid_bookings_expire_but_can_still_be_paid_later(): void
+    public function test_abandoned_payment_pages_close_and_the_bag_can_be_paid_later(): void
     {
         $group = $this->checkout();
 
         $this->travel(32)->minutes();
-        $this->assertSame(1, app(BookingLifecycle::class)->expireUnpaid());
+        $this->assertSame(1, app(BookingLifecycle::class)->expireAbandonedCheckouts());
+        $this->assertSame('expired', CheckoutAttempt::where('checkout_group', $group)->value('status'));
+        $this->assertSame(0, Order::count());
 
-        $order = Order::where('checkout_group', $group)->sole();
-        $this->assertSame('expired', $order->status);
-        $this->assertSame('failed', $order->paymentAttempts()->value('status'));
-
-        $this->actingAs($this->customer)->getJson("/api/me/bookings/{$order->id}")->assertJsonPath('data.can_pay', true);
-        $this->actingAs($this->customer)->postJson("/api/checkout/{$group}/pay")->assertOk();
-        $this->assertSame('pending_payment', $order->fresh()->status);
+        // The bag still holds the line, so the customer simply checks out again.
+        $this->assertSame(1, $this->customer->cartItems()->count());
+        $this->actingAs($this->customer)->postJson('/api/checkout', ['location' => ['lat' => 31.95, 'lng' => 35.91]])->assertCreated();
     }
 
     public function test_paid_bookings_complete_after_the_service_time_and_earnings_become_available(): void
@@ -386,14 +411,15 @@ class BookingFlowTest extends TestCase
         $group = $this->checkout();
         $this->webhook('checkout.session.completed', $this->stripe->markPaid('cs_test_1'));
 
-        CarbonImmutable::setTestNow(CarbonImmutable::parse('2027-01-09 19:59', 'Asia/Amman'));
-        $this->assertSame(0, app(BookingLifecycle::class)->completeFinished());
+        // No end time (not hourly) and no event end time: delivered once the event day is over.
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2027-01-09 23:58', 'Asia/Amman'));
+        $this->assertSame(0, app(BookingLifecycle::class)->deliverFinished());
 
-        CarbonImmutable::setTestNow(CarbonImmutable::parse('2027-01-09 20:01', 'Asia/Amman'));
-        $this->assertSame(1, app(BookingLifecycle::class)->completeFinished());
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2027-01-10 00:01', 'Asia/Amman'));
+        $this->assertSame(1, app(BookingLifecycle::class)->deliverFinished());
 
         $order = Order::where('checkout_group', $group)->sole();
-        $this->assertSame('completed', $order->status);
+        $this->assertSame('delivered', $order->status);
         $this->assertSame(2, $order->transactions()->where('status', 'available')->count());
     }
 
@@ -428,7 +454,7 @@ class BookingFlowTest extends TestCase
 
         $this->actingAs($this->customer)->getJson("/api/me/bookings/{$id}")
             ->assertOk()
-            ->assertJsonPath('data.timeline.0.status', 'confirmed')
+            ->assertJsonPath('data.timeline.0.status', 'active')
             ->assertJsonPath('data.timeline.0.reached', true)
             ->assertJsonPath('data.timeline.1.reached', false);
 

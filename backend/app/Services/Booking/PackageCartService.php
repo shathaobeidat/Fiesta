@@ -152,19 +152,18 @@ class PackageCartService
     {
         $day = $this->availability->forDate($service, $date);
 
-        $slot = $day['bookable']
-            ? collect($day['slots'])->filter(fn ($s) => $s['available'] && $s['start'] <= $eventTime)->sortBy('start')->last()
-            : null;
+        // The event time is the start time (weekly times were removed on 2026-12-11).
+        $inHours = AvailabilityService::withinHours(substr($eventTime, 0, 5));
 
         // The provider's remaining places that day/week must also cover the earlier services of this package.
         $enoughPlaces = collect([$day['vendor_daily_remaining'], $day['vendor_weekly_remaining']])
             ->every(fn ($remaining) => $remaining === null || $remaining > $placesAlreadyUsed);
 
-        if (! $slot || ! $enoughPlaces) {
+        if (! $day['bookable'] || ! $inHours || ! $enoughPlaces) {
             throw ValidationException::withMessages(['event_time' => $this->unavailableMessage($service, $date, $eventTime, $day, $enoughPlaces)]);
         }
 
-        return ['start' => $slot['start'], 'end' => $slot['end']];
+        return ['start' => substr($eventTime, 0, 5), 'end' => null];
     }
 
     /**
@@ -181,11 +180,6 @@ class PackageCartService
         $reason = $enoughPlaces ? $day['reason'] : 'vendor_daily_limit_reached';
 
         return match ($reason) {
-            'closed' => __('":service" is not offered on :weekday. It is available on :days.', [
-                'service' => $name,
-                'weekday' => $date->locale($locale)->translatedFormat('l'),
-                'days' => $this->workingDays($service, $locale),
-            ]),
             'too_soon' => __('":service" must be booked at least :period ahead. The earliest possible date is :earliest.', [
                 'service' => $name,
                 'period' => $this->daysLabel((int) ($service->rule?->advance_notice_days ?? 0), $locale),
@@ -193,11 +187,9 @@ class PackageCartService
             ]),
             'past' => __('The event date has already passed. Please choose a future date.'),
             'blocked' => __('":service" is closed on :date. Please choose another date.', ['service' => $name, 'date' => $when]),
-            null => __('":service" starts no earlier than :first on :date, after your event starts at :time. Please choose a later time or another date.', [
-                'service' => $name,
-                'date' => $when,
-                'time' => $time($eventTime),
-                'first' => $time(collect($day['slots'])->where('available', true)->sortBy('start')->first()['start'] ?? $eventTime),
+            null => __('Bookings on Fiesta start between :open and :close. Please choose a time in that range.', [
+                'open' => $time(AvailabilityService::hours()['open']),
+                'close' => $time(AvailabilityService::hours()['close']),
             ]),
             default => __('":service" is fully booked on :date. Please choose another date.', ['service' => $name, 'date' => $when]),
         };
@@ -216,25 +208,5 @@ class PackageCartService
             $n <= 10 => $n.' أيام',
             default => $n.' يوماً',
         };
-    }
-
-    /** The weekdays the service works, in week order (Saturday first), e.g. "Saturday – Thursday" or "Sunday, Tuesday". */
-    private function workingDays(Service $service, string $locale): string
-    {
-        $order = ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'];
-        $days = collect($service->rule?->weekly_slots ?? [])->pluck('day')->unique()
-            ->sortBy(fn ($d) => array_search($d, $order, true))->values();
-        $label = fn (string $d) => CarbonImmutable::parse('next '.$d)->locale($locale)->translatedFormat('l');
-
-        if ($days->isEmpty()) {
-            return '—';
-        }
-        // A run of consecutive days reads better as a range.
-        $positions = $days->map(fn ($d) => array_search($d, $order, true))->all();
-        $consecutive = count($positions) > 2 && max($positions) - min($positions) === count($positions) - 1;
-
-        return $consecutive
-            ? $label($days->first()).' – '.$label($days->last())
-            : $days->map($label)->implode($locale === 'ar' ? '، ' : ', ');
     }
 }

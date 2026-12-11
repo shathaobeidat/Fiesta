@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Media\ImageStore;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -37,10 +38,12 @@ class User extends Authenticatable
         'business_description_ar',
         'business_address',
         'business_city',
-        'business_logo_url',
+        'business_logo',
+        'avatar',
         'delivery_zones',
         'max_daily_bookings',
         'max_weekly_bookings',
+        'advance_notice_days',
         'portfolio',
     ];
 
@@ -60,9 +63,31 @@ class User extends Authenticatable
             // Provider-wide booking limits (NULL = no limit). Set by the provider.
             'max_daily_bookings' => 'integer',
             'max_weekly_bookings' => 'integer',
-            // Photos of past work (image URLs). Shown on the provider's public profile.
+            // Advance notice for every service ("All services" rule); the stricter of this and the service's wins.
+            'advance_notice_days' => 'integer',
+            // Photos of past work: stored image paths (older sample data may hold links). Shown on the public profile.
             'portfolio' => 'array',
         ];
+    }
+
+    /*
+     * Images are stored paths (ImageStore); these give the addresses browsers load.
+     * business_logo_url keeps the name the API has always used.
+     */
+    public function getBusinessLogoUrlAttribute(): ?string
+    {
+        return ImageStore::url($this->business_logo);
+    }
+
+    public function getAvatarUrlAttribute(): ?string
+    {
+        return ImageStore::url($this->avatar);
+    }
+
+    /** @return array<string> */
+    public function getPortfolioUrlsAttribute(): array
+    {
+        return array_values(array_filter(array_map(fn ($p) => ImageStore::url($p), $this->portfolio ?? [])));
     }
 
     public function isAdmin(): bool

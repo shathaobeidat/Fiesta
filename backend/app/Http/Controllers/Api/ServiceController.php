@@ -119,6 +119,36 @@ class ServiceController extends Controller
         )]);
     }
 
+    /**
+     * GET /api/availability/month?month=YYYY-MM&service_ids[]=1&service_ids[]=2 — the checkout
+     * calendar for every service in the bag: a day is bookable only when ALL of them can be booked
+     * (blocked dates, monthly blocks, notice and limits come from each service's own provider).
+     * The reason is the first service's reason that day.
+     */
+    public function availabilityCombined(Request $request, AvailabilityService $availability): JsonResponse
+    {
+        $data = $request->validate([
+            'month' => ['required', 'date_format:Y-m'],
+            'service_ids' => ['required', 'array', 'min:1', 'max:30'],
+            'service_ids.*' => ['integer', 'distinct'],
+        ]);
+        $month = CarbonImmutable::createFromFormat('Y-m-d', $data['month'].'-01', config('fiesta.timezone'));
+        $services = Service::bookable()->with(['rule', 'vendor'])->whereIn('id', $data['service_ids'])->get();
+
+        $days = [];
+        foreach ($services as $service) {
+            foreach ($availability->forMonth($service, $month)['days'] as $day) {
+                $entry = $days[$day['date']] ?? ['date' => $day['date'], 'bookable' => true, 'reason' => null];
+                if (! $day['bookable'] && $entry['bookable']) {
+                    $entry = ['date' => $day['date'], 'bookable' => false, 'reason' => $day['reason']];
+                }
+                $days[$day['date']] = $entry;
+            }
+        }
+
+        return response()->json(['data' => ['month' => $month->format('Y-m'), 'days' => array_values($days)]]);
+    }
+
     /** POST /api/services/{id}/quote — server-side price for the customer's choices. */
     public function quote(QuoteRequest $request, int $id, PricingService $pricing): JsonResponse
     {

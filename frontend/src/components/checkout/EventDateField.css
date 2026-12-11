@@ -1,0 +1,27 @@
+/* Checkout event date: an input-like button that opens a month calendar of bookable days. */
+.ed { position: relative; }
+.ed__trigger { display: flex; align-items: center; gap: 10px; width: 100%; text-align: start; cursor: pointer; }
+.ed__trigger svg { flex: none; color: var(--fx-ink-soft); }
+.ed__placeholder { color: var(--fx-ink-soft); }
+.ed__panel {
+  position: absolute; z-index: 30; inset-block-start: calc(100% + 6px); inset-inline-start: 0;
+  width: min(340px, calc(100vw - 32px)); padding: 14px; border: 1px solid var(--fx-line);
+  border-radius: var(--fx-radius-card); background: #FFFFFF; box-shadow: var(--fx-shadow-card); transition: opacity 0.2s;
+}
+.ed__panel.is-loading { opacity: 0.6; }
+.ed__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.ed__head strong { font-weight: 700; }
+.ed__nav { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; cursor: pointer; color: var(--fx-ink); }
+.ed__nav:hover:not(:disabled) { background: var(--fx-cream); }
+.ed__nav:disabled { opacity: 0.3; cursor: default; }
+.ed__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.ed__dow { padding-block: 6px; font-size: var(--fx-fs-small); font-weight: 600; color: var(--fx-ink-soft); }
+.ed__day {
+  aspect-ratio: 1; border: 0; border-radius: 50%; background: none; font: inherit; font-size: var(--fx-fs-small);
+  color: var(--fx-ink-soft); text-decoration: line-through; text-decoration-color: rgba(59, 42, 34, 0.3); cursor: not-allowed;
+}
+.ed__day.is-open { color: var(--fx-ink); text-decoration: none; font-weight: 600; cursor: pointer; background: color-mix(in srgb, var(--fx-sage, #C9D9C5) 35%, #FFFFFF); }
+.ed__day.is-open:hover { background: var(--fx-sage, #C9D9C5); }
+.ed__day.is-selected { background: var(--fx-rose) !important; color: #FFFFFF; }
+.ed__day:focus-visible, .ed__nav:focus-visible { outline: 2px solid var(--fx-rose); outline-offset: 2px; }
+.ed__note { margin: 10px 0 0; font-size: var(--fx-fs-small); color: var(--fx-ink-soft); }

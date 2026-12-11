@@ -126,6 +126,7 @@ export function Login() {
         </div>
         <Button type="submit" size="lg" block loading={state.busy}>{t('auth.submitLogin')}</Button>
       </form>
+      <ProviderInvite />
     </AuthShell>
   )
 }
@@ -165,6 +166,92 @@ export function Register() {
         <PasswordField label={t('auth.password')} autoComplete="new-password" required value={form.password} onChange={set('password')} hint={t('auth.passwordHint')} error={err('password')} />
         <PasswordField label={t('auth.confirm')} autoComplete="new-password" required value={form.password_confirmation} onChange={set('password_confirmation')} error={err('password_confirmation')} />
         <Button type="submit" size="lg" block loading={state.busy}>{t('auth.submitRegister')}</Button>
+      </form>
+      <ProviderInvite />
+    </AuthShell>
+  )
+}
+
+/* A quiet invitation under the customer forms: providers apply on their own page. */
+function ProviderInvite() {
+  const { t } = useI18n()
+  return (
+    <aside className="fx-auth__provider" aria-labelledby="fx-auth-provider-title">
+      <h2 id="fx-auth-provider-title">{t('auth.provider.inviteTitle')}</h2>
+      <p>{t('auth.provider.inviteText')}</p>
+      <Link to="/register/provider" className="fx-btn fx-btn--ghost fx-btn--block">{t('auth.provider.inviteCta')}</Link>
+    </aside>
+  )
+}
+
+/*
+ * Provider application (2026-12-08): creates a provider account that waits for an admin.
+ * It does not sign in. Once Fiesta approves it, the provider logs in and lands on /vendor.
+ */
+export function ProviderRegister() {
+  const { t } = useI18n()
+  const [form, setForm] = useState({
+    name: '', email: '', phone: '', password: '', password_confirmation: '',
+    business_name: '', business_name_ar: '', business_city: 'Amman', business_description: '',
+  })
+  const [state, setState] = useState({ busy: false, error: null, fields: {}, done: null })
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  const err = (k) => state.fields[k]?.[0]
+
+  const submit = async (e) => {
+    e.preventDefault()
+    setState({ busy: true, error: null, fields: {}, done: null })
+    try {
+      const { data } = await api.post('/auth/register-provider', {
+        ...form, business_name_ar: form.business_name_ar || null, business_description: form.business_description || null,
+      })
+      setState({ busy: false, error: null, fields: {}, done: data.message })
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch (error) {
+      const { message, fields } = readError(error, t('common.error'))
+      setState({ busy: false, error: Object.keys(fields).length ? t('auth.provider.fixErrors') : message, fields, done: null })
+    }
+  }
+
+  if (state.done) {
+    return (
+      <AuthShell title={t('auth.provider.sentTitle')} lead={state.done}
+        footer={<Link to="/" className="fx-auth__link">{t('auth.provider.backHome')}</Link>}>
+        <ol className="fx-auth__steps">
+          <li>{t('auth.provider.step1')}</li>
+          <li>{t('auth.provider.step2')}</li>
+          <li>{t('auth.provider.step3')}</li>
+        </ol>
+      </AuthShell>
+    )
+  }
+
+  return (
+    <AuthShell
+      title={t('auth.provider.title')} lead={t('auth.provider.lead')}
+      footer={<>{t('auth.provider.already')} <Link to="/login">{t('auth.logIn')}</Link></>}
+    >
+      <form className="fx-auth__form" onSubmit={submit} noValidate>
+        <FormError>{state.error}</FormError>
+        <h2 className="fx-auth__section">{t('auth.provider.business')}</h2>
+        <AuthField label={t('auth.provider.businessName')} autoComplete="organization" required value={form.business_name} onChange={set('business_name')} error={err('business_name')} />
+        <AuthField label={t('auth.provider.businessNameAr')} dir="rtl" value={form.business_name_ar} onChange={set('business_name_ar')} error={err('business_name_ar')} />
+        <AuthField label={t('auth.provider.city')} autoComplete="address-level2" required value={form.business_city} onChange={set('business_city')} error={err('business_city')} />
+        <div className="fx-field">
+          <label className="fx-field__label" htmlFor="fx-provider-about">{t('auth.provider.about')}</label>
+          <textarea id="fx-provider-about" className="fx-input" rows={3} maxLength={3000} value={form.business_description} onChange={set('business_description')}
+            aria-invalid={err('business_description') ? true : undefined} />
+          {err('business_description') ? <span className="fx-field__error" role="alert">{err('business_description')}</span> : <span className="fx-field__hint">{t('auth.provider.aboutHint')}</span>}
+        </div>
+
+        <h2 className="fx-auth__section">{t('auth.provider.contact')}</h2>
+        <AuthField label={t('auth.name')} autoComplete="name" required value={form.name} onChange={set('name')} error={err('name')} />
+        <AuthField label={t('auth.email')} type="email" autoComplete="email" required value={form.email} onChange={set('email')} error={err('email')} />
+        <AuthField label={t('auth.provider.phone')} type="tel" autoComplete="tel" dir="ltr" required value={form.phone} onChange={set('phone')} error={err('phone')} />
+        <PasswordField label={t('auth.password')} autoComplete="new-password" required value={form.password} onChange={set('password')} hint={t('auth.passwordHint')} error={err('password')} />
+        <PasswordField label={t('auth.confirm')} autoComplete="new-password" required value={form.password_confirmation} onChange={set('password_confirmation')} error={err('password_confirmation')} />
+        <p className="fx-field__hint">{t('auth.provider.reviewNote')}</p>
+        <Button type="submit" size="lg" block loading={state.busy}>{t('auth.provider.submit')}</Button>
       </form>
     </AuthShell>
   )

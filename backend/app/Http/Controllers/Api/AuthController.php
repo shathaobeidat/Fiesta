@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\Media\ImageStore;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Customer\CustomerResource;
 use App\Models\User;
@@ -47,6 +48,37 @@ class AuthController extends Controller
     }
 
     /** POST /api/auth/login */
+    /**
+     * POST /api/auth/register-provider — a provider applies to sell on Fiesta (2026-12-08).
+     * The account is created as a provider with approval "pending" and is NOT signed in:
+     * it can use the provider workspace only after an admin approves it (Admin → Vendors →
+     * Applications). Fiesta emails the decision to the provider.
+     */
+    public function registerProvider(Request $request): JsonResponse
+    {
+        $this->ensureSession($request);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'phone' => ['required', 'string', 'max:30', 'regex:/^\+?[0-9 ]{7,20}$/'],
+            'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
+            'business_name' => ['required', 'string', 'max:255'],
+            'business_name_ar' => ['nullable', 'string', 'max:255'],
+            'business_city' => ['required', 'string', 'max:100'],
+            'business_description' => ['nullable', 'string', 'max:3000'],
+        ]);
+
+        $user = new User($data);
+        // role, is_active and approval are set here only, never from the request.
+        $user->forceFill(['role' => User::ROLE_VENDOR, 'is_active' => true, 'vendor_approval_status' => 'pending'])->save();
+
+        return response()->json([
+            'message' => __('Thank you! Your application was sent to Fiesta. We will email you once it is reviewed.'),
+            'data' => ['email' => $user->email, 'approval_status' => 'pending'],
+        ], 201);
+    }
+
     public function login(Request $request): JsonResponse
     {
         $this->ensureSession($request);
@@ -68,6 +100,14 @@ class AuthController extends Controller
         ];
 
         if (! Auth::guard('web')->attempt($attempt, $request->boolean('remember'))) {
+            // A provider whose application is not approved yet: say so, but only once the password
+            // is proven correct (otherwise the message would reveal which emails have applied).
+            $applicant = User::where('email', $credentials['email'])->where('role', User::ROLE_VENDOR)->where('is_active', true)->first();
+            if ($applicant && in_array($applicant->vendor_approval_status, ['pending', 'rejected'], true) && Hash::check($credentials['password'], $applicant->password)) {
+                throw ValidationException::withMessages(['email' => $applicant->vendor_approval_status === 'pending'
+                    ? __('Your provider application is waiting for Fiesta\'s approval. We will email you once it is reviewed.')
+                    : __('Your provider application was not approved. Please contact Fiesta for details.')]);
+            }
             throw ValidationException::withMessages(['email' => __('The email or password is incorrect.')]);
         }
 
@@ -113,6 +153,33 @@ class AuthController extends Controller
         $user->update($data);
 
         return response()->json(['message' => 'Profile updated.', 'data' => new CustomerResource($user)]);
+    }
+
+    /**
+     * POST /api/me/avatar (multipart: image) — the signed-in user's own profile picture
+     * (customers at /api/me/avatar, providers at /api/vendor/me/avatar). Stored in avatars/{id};
+     * the previous file is deleted when nothing else uses it.
+     */
+    public function updateAvatar(Request $request): JsonResponse
+    {
+        $request->validate(['image' => ImageStore::rules()]);
+        $user = $request->user();
+        $old = $user->avatar;
+        $user->forceFill(['avatar' => ImageStore::store($request->file('image'), "avatars/{$user->id}")])->save();
+        ImageStore::deleteIfUnused($old);
+
+        return response()->json(['data' => new CustomerResource($user)]);
+    }
+
+    /** DELETE /api/me/avatar */
+    public function destroyAvatar(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $old = $user->avatar;
+        $user->forceFill(['avatar' => null])->save();
+        ImageStore::deleteIfUnused($old);
+
+        return response()->json(['data' => new CustomerResource($user)]);
     }
 
     /** PUT /api/me/password */

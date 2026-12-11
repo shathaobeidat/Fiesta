@@ -63,7 +63,7 @@ class DashboardController extends Controller
                     ],
                     'orders_needing_follow_up' => Order::query()
                         ->where('payment_status', 'paid')
-                        ->whereIn('status', [Order::STATUS_CONFIRMED, Order::STATUS_PREPARING, Order::STATUS_READY, Order::STATUS_IN_PROGRESS])
+                        ->whereIn('status', [Order::STATUS_ACTIVE, Order::STATUS_PREPARE, Order::STATUS_READY])
                         ->count(),
                     'pending_vendor_applications' => User::vendors()
                         ->where('vendor_approval_status', 'pending')

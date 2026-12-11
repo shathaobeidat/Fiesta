@@ -11,24 +11,28 @@ use Illuminate\Support\Collection;
 /**
  * The backend is the only source of truth for availability.
  *
- * A date/slot is bookable when ALL of these hold:
- *  1. the date respects the service's advance notice (in Amman time)
- *  2. the date is not blocked for the provider or for the service
- *  3. the service has a slot on that weekday (weekly_slots)
- *  4. the slot still has capacity
- *  5. the service is under its daily_limit for that date
- *  6. the service is under its weekly_limit for that week (Saturday → Friday)
- *  7. the provider is under max_daily_bookings / max_weekly_bookings, counted over
+ * Weekly times were removed (2026-12-11). Every day is open within Fiesta's working hours
+ * (config fiesta.working_hours, the same for every provider), and the customer's event time is
+ * the booking's start time. A date/time is bookable when ALL of these hold:
+ *  1. the date respects the advance notice (in Amman time): the service's own, or the provider's
+ *     "All services" notice, whichever is longer
+ *  2. the date is not blocked for the provider or the service: a one-time date, or a monthly
+ *     rule for that day of the month (a rule for the 31st skips shorter months)
+ *  3. the time is within the working hours
+ *  4. the service is under its daily_limit for that date (no limit = no cap)
+ *  5. the service is under its weekly_limit for that week (Saturday → Friday)
+ *  6. the provider is under max_daily_bookings / max_weekly_bookings, counted over
  *     ALL of the provider's services (approved 2026-12-04). The stricter limit wins.
  *
- * Bookings that occupy capacity = paid/active bookings + unpaid bookings
- * still inside their payment hold (Order::holdingCapacity).
+ * Bookings that occupy capacity = every booking going ahead (Order::holdingCapacity).
+ * Bookings exist only once paid; an open payment page reserves nothing.
+ *
+ * Responses keep a "slots" list with one entry (the working hours window) so the calendar,
+ * cart and checkout read one shape.
  */
 class AvailabilityService
 {
-    private const WEEKDAY_KEYS = [0 => 'sun', 1 => 'mon', 2 => 'tue', 3 => 'wed', 4 => 'thu', 5 => 'fri', 6 => 'sat'];
-
-    /** Full detail for one date: every slot with its remaining capacity. */
+    /** Full detail for one date. */
     public function forDate(Service $service, CarbonImmutable $date): array
     {
         $date = $date->startOfDay();
@@ -44,11 +48,7 @@ class AvailabilityService
         $last = $month->endOfMonth()->startOfDay();
 
         // Load bookings for whole weeks around the month so weekly limits are correct.
-        $context = $this->context(
-            $service,
-            $first->startOfWeek(CarbonImmutable::SATURDAY),
-            $last->endOfWeek(CarbonImmutable::FRIDAY)
-        );
+        $context = $this->context($service, $first->startOfWeek(CarbonImmutable::SATURDAY), $last->endOfWeek(CarbonImmutable::FRIDAY));
 
         $days = [];
         for ($day = $first; $day->lte($last); $day = $day->addDay()) {
@@ -57,24 +57,70 @@ class AvailabilityService
                 'date' => $result['date'],
                 'bookable' => $result['bookable'],
                 'reason' => $result['reason'],
-                'free_slots' => count(array_filter($result['slots'], fn ($s) => $s['available'])),
+                'free_slots' => $result['bookable'] ? 1 : 0,
             ];
         }
 
-        return [
-            'service_id' => $service->id,
-            'month' => $first->format('Y-m'),
-            'days' => $days,
-        ];
+        return ['service_id' => $service->id, 'month' => $first->format('Y-m'), 'days' => $days];
     }
 
-    /** Throws nothing: used by the booking flow to re-check a chosen slot right before creating the booking. */
+    /** Used by the booking flow to re-check a date and time right before creating the booking. */
     public function isSlotBookable(Service $service, CarbonImmutable $date, string $startTime): bool
     {
-        $result = $this->forDate($service, $date);
+        return self::withinHours(substr($startTime, 0, 5)) && $this->forDate($service, $date)['bookable'];
+    }
 
-        return $result['bookable'] && collect($result['slots'])
-            ->contains(fn ($slot) => $slot['start'] === substr($startTime, 0, 5) && $slot['available']);
+    /** Fiesta's working hours, e.g. ['open' => '10:00', 'close' => '23:00']. */
+    public static function hours(): array
+    {
+        $h = config('fiesta.working_hours', []);
+
+        return ['open' => $h['open'] ?? '10:00', 'close' => $h['close'] ?? '23:00'];
+    }
+
+    /** A start time (H:i) customers may book: from opening time until before closing time. */
+    public static function withinHours(string $start): bool
+    {
+        $h = self::hours();
+
+        return $start >= $h['open'] && $start < $h['close'];
+    }
+
+    /**
+     * The blocked dates between two dates for a provider's service (or for the whole provider when
+     * $serviceId is null), with monthly rules expanded. A rule applies from its own date onward;
+     * a day that a month doesn't have (31st in April) is simply skipped.
+     *
+     * @return array<string> Y-m-d dates
+     */
+    public static function blockedBetween(int $vendorId, ?int $serviceId, CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $rows = BlockedDate::query()
+            ->where(fn ($q) => $q->where('vendor_id', $vendorId)->when($serviceId, fn ($q) => $q->orWhere('service_id', $serviceId)))
+            ->where(fn ($q) => $q->whereBetween('blocked_date', [$from->toDateString(), $to->toDateString()])
+                ->orWhere(fn ($q) => $q->where('repeat_monthly', true)->where('blocked_date', '<=', $to->toDateString())))
+            ->get(['blocked_date', 'repeat_monthly']);
+
+        $dates = [];
+        foreach ($rows as $row) {
+            if (! $row->repeat_monthly) {
+                $dates[] = $row->blocked_date->toDateString();
+                continue;
+            }
+            $dayOfMonth = (int) $row->blocked_date->day;
+            $start = $row->blocked_date->toDateString();
+            for ($m = $from->startOfMonth(); $m->lte($to); $m = $m->addMonthNoOverflow()) {
+                if ($dayOfMonth > $m->daysInMonth) {
+                    continue; // e.g. the 31st in a 30-day month
+                }
+                $date = $m->setDay($dayOfMonth)->toDateString();
+                if ($date >= $start && $date >= $from->toDateString() && $date <= $to->toDateString()) {
+                    $dates[] = $date;
+                }
+            }
+        }
+
+        return array_values(array_unique($dates));
     }
 
     // ---------------------------------------------------------------------
@@ -83,11 +129,9 @@ class AvailabilityService
     {
         $rule = $service->rule;
         $dateKey = $date->toDateString();
-        $weekday = self::WEEKDAY_KEYS[$date->dayOfWeek];
+        $hours = self::hours();
 
-        $daySlots = collect($rule?->weekly_slots ?? [])->where('day', $weekday)->sortBy('start')->values();
         $dayBookings = $context['bookings']->filter(fn ($b) => $b->event_date === $dateKey);
-
         $weekStart = $date->startOfWeek(CarbonImmutable::SATURDAY)->toDateString();
         $weekEnd = $date->endOfWeek(CarbonImmutable::FRIDAY)->toDateString();
         $weekCount = $context['bookings']->filter(fn ($b) => $b->event_date >= $weekStart && $b->event_date <= $weekEnd)->count();
@@ -102,44 +146,19 @@ class AvailabilityService
         $vendorDailyRemaining = $vendor?->max_daily_bookings !== null ? max(0, $vendor->max_daily_bookings - $vendorDayCount) : null;
         $vendorWeeklyRemaining = $vendor?->max_weekly_bookings !== null ? max(0, $vendor->max_weekly_bookings - $vendorWeekCount) : null;
 
-        $slots = $daySlots->map(function ($slot) use ($dayBookings, $dailyRemaining, $weeklyRemaining, $vendorDailyRemaining, $vendorWeeklyRemaining) {
-            $booked = $dayBookings->filter(fn ($b) => substr((string) $b->start_time, 0, 5) === $slot['start'])->count();
-            $remaining = max(0, (int) $slot['capacity'] - $booked);
-
-            // The slot is limited by the day and week totals (service and provider) as well.
-            foreach ([$dailyRemaining, $weeklyRemaining, $vendorDailyRemaining, $vendorWeeklyRemaining] as $limit) {
-                if ($limit !== null) {
-                    $remaining = min($remaining, $limit);
-                }
-            }
-
-            return [
-                'start' => $slot['start'],
-                'end' => $slot['end'],
-                'capacity' => (int) $slot['capacity'],
-                'booked' => $booked,
-                'remaining' => $remaining,
-                'available' => $remaining > 0,
-            ];
-        })->all();
+        $limits = array_filter([$dailyRemaining, $weeklyRemaining, $vendorDailyRemaining, $vendorWeeklyRemaining], fn ($v) => $v !== null);
+        $remaining = $limits ? min($limits) : null; // null = no cap
 
         $reason = match (true) {
             $date->lt($context['today']) => 'past',
             $date->lt($context['earliest']) => 'too_soon',
             in_array($dateKey, $context['blocked'], true) => 'blocked',
-            $daySlots->isEmpty() => 'closed',
             $dailyRemaining === 0 => 'daily_limit_reached',
             $weeklyRemaining === 0 => 'weekly_limit_reached',
             $vendorDailyRemaining === 0 => 'vendor_daily_limit_reached',
             $vendorWeeklyRemaining === 0 => 'vendor_weekly_limit_reached',
-            ! collect($slots)->contains('available', true) => 'fully_booked',
             default => null,
         };
-
-        if ($reason !== null) {
-            // Nothing can be booked that day; show the slots but mark them unavailable.
-            $slots = array_map(fn ($s) => array_merge($s, ['available' => false, 'remaining' => $reason === 'fully_booked' ? $s['remaining'] : 0]), $slots);
-        }
 
         return [
             'service_id' => $service->id,
@@ -147,11 +166,18 @@ class AvailabilityService
             'bookable' => $reason === null,
             'reason' => $reason,
             'earliest_date' => $context['earliest']->toDateString(),
+            'hours' => $hours,
             'daily_remaining' => $dailyRemaining,
             'weekly_remaining' => $weeklyRemaining,
             'vendor_daily_remaining' => $vendorDailyRemaining,
             'vendor_weekly_remaining' => $vendorWeeklyRemaining,
-            'slots' => $slots,
+            'slots' => [[
+                'start' => $hours['open'],
+                'end' => $hours['close'],
+                'booked' => $dayBookings->count(),
+                'remaining' => $reason === null ? $remaining : 0,
+                'available' => $reason === null,
+            ]],
         ];
     }
 
@@ -161,27 +187,17 @@ class AvailabilityService
         $service->loadMissing(['rule', 'vendor']);
 
         $today = CarbonImmutable::now(config('fiesta.timezone'))->startOfDay();
-        $earliest = $today->addDays((int) ($service->rule?->advance_notice_days ?? 0));
+        $earliest = $today->addDays(max((int) ($service->rule?->advance_notice_days ?? 0), (int) ($service->vendor?->advance_notice_days ?? 0)));
 
-        $blocked = BlockedDate::query()
-            ->where(fn ($q) => $q->where('service_id', $service->id)->orWhere('vendor_id', $service->vendor_id))
-            ->whereBetween('blocked_date', [$from->toDateString(), $to->toDateString()])
-            ->pluck('blocked_date')
-            ->map(fn ($d) => $d->toDateString())
-            ->unique()
-            ->values()
-            ->all();
+        $blocked = self::blockedBetween($service->vendor_id, $service->id, $from, $to);
 
         /** @var Collection $bookings */
         $bookings = OrderItem::query()
             ->where('service_id', $service->id)
             ->whereBetween('event_date', [$from->toDateString(), $to->toDateString()])
             ->whereHas('order', fn ($q) => $q->holdingCapacity())
-            ->get(['id', 'event_date', 'start_time'])
-            ->map(fn ($item) => (object) [
-                'event_date' => $item->event_date->toDateString(),
-                'start_time' => $item->start_time,
-            ]);
+            ->get(['id', 'event_date'])
+            ->map(fn ($item) => (object) ['event_date' => $item->event_date->toDateString()]);
 
         // All paid bookings of the same provider (any of their services), for the provider-wide limits.
         $vendorBookings = OrderItem::query()

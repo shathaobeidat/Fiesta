@@ -17,13 +17,13 @@ class ReviewController extends Controller
 {
     /**
      * GET /api/me/services/{id}/review — can this customer review the service now?
-     * Returns the completed, not-yet-reviewed booking to attach the review to (or null).
+     * Returns the delivered or cancelled, not-yet-reviewed booking to attach the review to (or null).
      */
     public function eligibility(Request $request, int $serviceId): JsonResponse
     {
         $order = $this->reviewableOrders($request)
             ->whereHas('item', fn ($q) => $q->where('service_id', $serviceId))
-            ->latest('completed_at')
+            ->latest('id')
             ->first();
 
         return response()->json(['data' => ['booking_id' => $order?->id]]);
@@ -39,8 +39,8 @@ class ReviewController extends Controller
 
         $order = Order::with('item')->where('customer_id', $request->user()->id)->findOrFail($bookingId);
 
-        if ($order->status !== Order::STATUS_COMPLETED) {
-            throw ValidationException::withMessages(['booking' => __('You can review a service after your booking is completed.')]);
+        if (! in_array($order->status, Order::REVIEWABLE_STAGES, true)) {
+            throw ValidationException::withMessages(['booking' => __('You can review a service once your booking is delivered or cancelled.')]);
         }
         if (! $order->item || Review::where('order_item_id', $order->item->id)->exists()) {
             throw ValidationException::withMessages(['booking' => __('You have already reviewed this booking.')]);
@@ -70,7 +70,7 @@ class ReviewController extends Controller
     private function reviewableOrders(Request $request)
     {
         return Order::where('customer_id', $request->user()->id)
-            ->where('status', Order::STATUS_COMPLETED)
+            ->whereIn('status', Order::REVIEWABLE_STAGES)
             ->whereHas('item', fn ($q) => $q->whereDoesntHave('review'));
     }
 }

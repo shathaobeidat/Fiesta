@@ -14,9 +14,7 @@ class BookingResource extends JsonResource
     {
         $item = $this->item;
         $money = fn ($v) => Money::format(Money::toFils($v));
-        // Unpaid bookings reserve nothing; the customer can open a payment page at any time.
-        $waiting = $this->isAwaitingPayment();
-        $refund = $this->payment_status === 'refunded' || in_array($this->status, [Order::STATUS_EXPIRED, Order::STATUS_CANCELLED], true)
+        $refund = $this->payment_status === 'refunded' || $this->status === Order::STATUS_CANCELLED
             ? $this->transactions()->where('type', 'refund')->latest('id')->first()
             : null;
 
@@ -72,8 +70,7 @@ class BookingResource extends JsonResource
                 'currency' => config('fiesta.currency'),
             ],
             'paid_at' => $this->paid_at?->toIso8601String(),
-            'can_pay' => $waiting,
-            // Set when the provider cancelled the booking (always a full refund).
+            // Set when the booking was cancelled (by the provider, or because its time was taken before the payment completed).
             'cancellation' => $this->status === Order::STATUS_CANCELLED ? [
                 'at' => $this->cancelled_at?->toIso8601String(),
                 'reason' => $this->cancellation_reason,
@@ -85,13 +82,12 @@ class BookingResource extends JsonResource
                 'reason' => $refund->failure_reason,
             ] : null,
             'timeline' => $this->timeline(),
-            'payment_attempts' => $this->whenLoaded('paymentAttempts', fn () => $this->paymentAttempts->map(fn ($a) => [
-                'status' => $a->status,
-                'amount' => $money($a->amount),
-                'reason' => $a->status === 'failed' ? $a->failure_reason : null,
-                'at' => ($a->paid_at ?? $a->updated_at)?->toIso8601String(),
+            'payments' => $this->whenLoaded('payments', fn () => $this->payments->map(fn ($p) => [
+                'status' => $p->status,
+                'amount' => $money($p->amount),
+                'at' => $p->paid_at?->toIso8601String(),
             ])->values()),
-            'can_review' => $this->status === Order::STATUS_COMPLETED && $item && ! $item->review()->exists(),
+            'can_review' => in_array($this->status, Order::REVIEWABLE_STAGES, true) && $item && ! $item->review()->exists(),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

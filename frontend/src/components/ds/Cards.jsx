@@ -29,8 +29,8 @@ export function CardImage({ src, alt = '', ratio = 4 / 3, sizes = '(max-width: 7
  */
 export function ServiceTile({ service, to, description, actions, showFavorite = true, editorial = true, sizes }) {
   const { t, pick, lang } = useI18n()
-  // The provider's own pricing unit ("per kg"); units are written in English, so Arabic uses the generic one.
-  const unit = lang === 'ar' || !service.pricing_unit ? t(`common.per.${service.pricing_method}`) : service.pricing_unit
+  // The pricing method's own unit (per guest, per hour...), in the visitor's language.
+  const unit = t(`common.per.${service.pricing_method}`)
   const name = pick(service, 'name')
 
   return (

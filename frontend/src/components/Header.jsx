@@ -82,7 +82,7 @@ export default function Header() {
               triggerClassName="fx-header__account fx-header__account--user"
               trigger={(
                 <>
-                  <span className="fx-header__avatar" aria-hidden="true">{initials}</span>
+                  <span className="fx-header__avatar" aria-hidden="true">{user.avatar_url ? <img src={user.avatar_url} alt="" /> : initials}</span>
                   <span className="fx-header__account-text">{firstName}</span>
                   <ChevronIcon size={16} />
                 </>
@@ -95,7 +95,6 @@ export default function Header() {
                 <>
                   <MenuItem as={Link} to="/profile">{t('nav.profile')}</MenuItem>
                   <MenuItem as={Link} to="/purchases">{t('nav.purchases')}</MenuItem>
-                  <MenuItem as={Link} to="/settings">{t('nav.settings')}</MenuItem>
                 </>
               )}
               <MenuSeparator />

@@ -19,7 +19,6 @@ class EnsureUserIsAdmin
         $user = $request->user();
 
         if (! $user || ! $user->isAdmin() || ! $user->is_active) {
-            // A disabled or non-admin session is ended rather than left half-open.
             if ($user) {
                 Auth::guard('web')->logout();
                 if ($request->hasSession()) {

@@ -14,6 +14,7 @@ class CustomerResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'phone' => $this->phone,
+            'avatar_url' => $this->avatar_url, // the personal profile picture (uploaded), or null
             'role' => $this->role,
             'created_at' => $this->created_at?->toIso8601String(),
         ];

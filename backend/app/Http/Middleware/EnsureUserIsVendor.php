@@ -6,7 +6,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Provider-only routes (the vendor dashboard): an active, approved vendor account. */
+
 class EnsureUserIsVendor
 {
     public function handle(Request $request, Closure $next): Response

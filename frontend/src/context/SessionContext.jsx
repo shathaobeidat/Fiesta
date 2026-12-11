@@ -27,7 +27,9 @@ export function SessionProvider({ children }) {
       const { data } = await api.get('/auth/me')
       setUser(data.data)
       setCartCount(data.meta.cart_count)
-      await loadFavorites()
+      // Favorites belong to customers; providers have none (the endpoint refuses them).
+      if (data.data.role === 'customer') await loadFavorites()
+      else setFavorites({ service: new Set(), package: new Set(), vendor: new Set() })
     } catch {
       setUser(null)
       setCartCount(0)

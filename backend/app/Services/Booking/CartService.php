@@ -37,16 +37,16 @@ class CartService
         }
 
         $date = CarbonImmutable::createFromFormat('Y-m-d', $choices['event_date'], config('fiesta.timezone'));
+        $start = substr((string) $choices['start_time'], 0, 5); // "16:00" or "16:00:00"
         $day = $this->availability->forDate($service, $date);
-        $slot = collect($day['slots'])->firstWhere('start', substr((string) $choices['start_time'], 0, 5)); // "16:00" or "16:00:00"
 
-        if (! $day['bookable'] || ! $slot || ! $slot['available']) {
+        if (! $day['bookable'] || ! AvailabilityService::withinHours($start)) {
             throw ValidationException::withMessages([
                 'start_time' => __('This date and time are no longer available. Please choose another slot.'),
             ]);
         }
 
-        return [$service, $quote, $slot];
+        return [$service, $quote, ['start' => $start, 'end' => null]];
     }
 
     /** Live status of a saved line for the bag page (never throws). */

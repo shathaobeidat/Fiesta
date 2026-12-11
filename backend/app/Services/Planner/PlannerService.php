@@ -139,7 +139,6 @@ class PlannerService
                     'description' => mb_substr((string) $s->description, 0, 220),
                     'rating' => $s->reviews_avg_rating ? round((float) $s->reviews_avg_rating, 1) : null,
                     'pricing_method' => $s->pricing_method,
-                    'unit' => $s->pricing_unit,
                     'unit_price_jod' => $c['line']['quote']['unit_price'],
                     'default_quantity' => $c['quantity'],
                     'min_quantity' => (int) ($s->rule?->min_quantity ?? 1),
@@ -232,9 +231,6 @@ class PlannerService
     {
         $explanation = $explanation !== null ? trim(strip_tags($explanation)) : null;
         $prompt = $prompt !== null ? trim(strip_tags($prompt)) : null;
-        if (empty($filters['event_address'])) {
-            throw ValidationException::withMessages(['event_address' => __('Please add the event address before adding the package to your bag.')]);
-        }
 
         $selection = $this->catalog->resolve($items, (int) $filters['guest_count']);
         $quote = $this->catalog->quote($filters, $selection); // throws if anything cannot be booked
@@ -249,7 +245,7 @@ class PlannerService
                 'name' => __('planner.package_name', ['occasion' => $eventType?->name ?? 'Celebration', 'level' => $levelName], 'en'),
                 'name_ar' => __('planner.package_name', ['occasion' => $eventType?->name_ar ?? 'احتفال', 'level' => $levelName], 'ar'),
                 'description' => $explanation,
-                'image_url' => $selection[0][0]->images[0] ?? null,
+                'image_url' => $selection[0][0]->serviceImages->first()?->path, // stored path (or an older link)
                 'event_type_id' => $eventType?->id,
                 'event_date' => $filters['event_date'],
                 'guest_count' => $filters['guest_count'],
@@ -281,7 +277,7 @@ class PlannerService
                 'quantity' => 1,
                 'guest_count' => $filters['guest_count'],
                 'delivery_area' => $filters['delivery_area'],
-                'event_address' => $filters['event_address'],
+                'event_address' => $filters['event_address'] ?? null, // the location is pinned at Checkout
                 'notes' => $filters['theme'] ? 'Theme: '.$filters['theme'] : null,
             ]);
         });
@@ -305,7 +301,7 @@ class PlannerService
                 'category' => $line['service']->category->slug,
                 'provider_id' => $line['service']->vendor_id,
                 'quantity' => $line['quote']['units'],
-                'unit' => $line['service']->pricing_unit,
+                'pricing_method' => $line['service']->pricing_method,
                 'start_time' => $line['slot']['start'],
                 'end_time' => $line['slot']['end'],
                 'price' => $line['quote']['subtotal'],

@@ -71,21 +71,20 @@ class CancellationTest extends TestCase
             }
         }
 
-        $this->assertSame('confirmed', $order->fresh()->status);
+        $this->assertSame('active', $order->fresh()->status);
         $this->assertSame([], $this->stripe->refunds);
     }
 
-    public function test_unpaid_started_or_completed_bookings_cannot_be_cancelled(): void
+    public function test_completed_or_already_cancelled_bookings_cannot_be_cancelled(): void
     {
         $service = $this->makeService();
 
-        $unpaid = Order::where('checkout_group', $this->checkoutService($this->makeUser('customer'), $service))->sole();
-        $started = $this->bookAndPay($this->makeUser('customer'), $service);
-        $started->forceFill(['status' => Order::STATUS_IN_PROGRESS])->save();
         $completed = $this->bookAndPay($this->makeUser('customer'), $service);
-        $completed->forceFill(['status' => Order::STATUS_COMPLETED])->save();
+        $completed->forceFill(['status' => Order::STATUS_DELIVERED])->save();
+        $cancelled = $this->bookAndPay($this->makeUser('customer'), $service);
+        $this->cancellations->cancel($cancelled, $this->vendor, 'Busy');
 
-        foreach ([$unpaid, $started, $completed] as $order) {
+        foreach ([$completed, $cancelled->fresh()] as $order) {
             try {
                 $this->cancellations->cancel($order, $this->vendor, 'Busy');
                 $this->fail("Booking in status {$order->status} should not be cancellable.");
@@ -94,7 +93,7 @@ class CancellationTest extends TestCase
             }
         }
 
-        $this->assertSame(0, Order::where('status', 'cancelled')->count());
+        $this->assertSame(1, Order::where('status', 'cancelled')->count());
     }
 
     public function test_a_reason_is_required(): void

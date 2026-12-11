@@ -24,8 +24,9 @@ class ServiceCardResource extends JsonResource
             'price' => Money::format(Money::toFils($this->price)),
             'currency' => config('fiesta.currency'),
             'pricing_method' => $this->pricing_method,
-            'pricing_unit' => $this->pricing_unit,
-            'image' => $this->images[0] ?? null,
+            // Booked by the hour (photography): the price is per hour and the quantity is hours.
+            'hourly' => $this->isHourly(),
+            'image' => $this->images[0] ?? null, // the primary photo
             'rating' => $rating !== null ? round((float) $rating, 1) : null,
             'reviews_count' => (int) ($this->reviews_count ?? 0),
             'category' => $this->whenLoaded('category', fn () => [

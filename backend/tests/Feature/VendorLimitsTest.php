@@ -101,10 +101,10 @@ class VendorLimitsTest extends TestCase
         $this->sendWebhook('checkout.session.completed', $this->stripe->markPaid('cs_test_1'))->assertNoContent();
         $this->sendWebhook('checkout.session.completed', $this->stripe->markPaid('cs_test_2'))->assertNoContent();
 
-        $this->assertSame('confirmed', Order::where('checkout_group', $first)->sole()->status);
+        $this->assertSame('active', Order::where('checkout_group', $first)->sole()->status);
 
         $late = Order::where('checkout_group', $second)->sole();
-        $this->assertSame('expired', $late->status);
+        $this->assertSame('cancelled', $late->status);
         $this->assertSame('refunded', $late->payment_status);
         $this->assertCount(1, $this->stripe->refunds);
     }

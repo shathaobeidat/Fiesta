@@ -143,7 +143,7 @@ function CustomerDrawer({ id, onClose, onToggle }) {
 
 function VendorLogo({ v, size = '' }) {
   const [broken, setBroken] = useState(false)
-  const url = /^https?:\/\//i.test(v.business_logo_url || '') ? v.business_logo_url : null
+  const url = /^(https:\/\/|\/storage\/)/i.test(v.business_logo_url || '') ? v.business_logo_url : null // uploaded (/storage/…) or an older link
   return (
     <span className={`vendor-logo ${size}`} aria-hidden="true">
       {fmt.initials(v.business_name || v.account_holder)}

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Catalog\ServiceCardResource;
+use App\Services\Booking\AvailabilityService;
 use App\Services\Planner\PlannerCatalog;
 use App\Services\Planner\PlannerRequirements;
 use App\Services\Planner\PlannerService;
@@ -30,6 +31,7 @@ class PlannerController extends Controller
             'areas' => $this->requirements->areas(),
             'required' => PlannerRequirements::REQUIRED,
             'today' => $this->requirements->today()->toDateString(),
+            'working_hours' => AvailabilityService::hours(), // bookings start within these hours
         ]]);
     }
 
@@ -82,7 +84,7 @@ class PlannerController extends Controller
                     'category' => $slug,
                     'provider_id' => $c['service']->vendor_id,
                     'quantity' => $c['quantity'],
-                    'unit' => $c['service']->pricing_unit,
+                    'pricing_method' => $c['service']->pricing_method,
                     'price' => $c['line']['quote']['subtotal'],
                     'start_time' => $c['line']['slot']['start'],
                     'end_time' => $c['line']['slot']['end'],

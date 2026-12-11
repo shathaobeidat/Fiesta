@@ -87,7 +87,7 @@ export function OrderDrawer({ id, reference, onClose }) {
                         <div className="title">{item.service_name}</div>
                         <div className="meta">
                           {item.category && <span>{item.category}</span>}
-                          <span>Qty <strong className="tabular">{fmt.integer(item.quantity)}</strong> × {fmt.moneyText(item.unit_price, currency)}</span>
+                          <span>{item.pricing_method === 'duration' ? 'Hours' : 'Qty'} <strong className="tabular">{fmt.integer(item.quantity)}</strong> × {fmt.moneyText(item.unit_price, currency)}</span>
                           <span>Event {fmt.date(item.event_date)}</span>
                         </div>
                       </div>
@@ -124,8 +124,8 @@ export function OrderDrawer({ id, reference, onClose }) {
   )
 }
 
-const PAYMENT_OPTIONS = [['', 'Any payment status'], ['paid', 'Paid'], ['pending', 'Pending'], ['failed', 'Failed'], ['refunded', 'Refunded']]
-const STAGE_OPTIONS = [['', 'Any fulfillment status'], ['confirmed', 'Not started'], ['preparing', 'Preparing'], ['ready', 'Ready'], ['in_progress', 'In progress'], ['completed', 'Completed']]
+const PAYMENT_OPTIONS = [['', 'Any payment status'], ['paid', 'Paid'], ['refunded', 'Refunded']]
+const STAGE_OPTIONS = [['', 'Any fulfillment status'], ['active', 'Pending to prepare'], ['prepare', 'Preparing'], ['ready', 'Ready'], ['delivered', 'Delivered']]
 
 export function Orders() {
   const [f, set] = useFilters()
@@ -300,7 +300,7 @@ function PayoutModal({ tx, onClose, onDone }) {
 const FIN_ICONS = { customer_payment: ['payments', 'rose'], platform_commission: ['percent', 'lavender'], vendor_earning: ['vendors', 'sage'], vendor_payout: ['send', 'gold'] }
 /* What each total contains when no status filter is set (failed transactions are left out). */
 const FIN_META = {
-  customer_payment: 'Includes pending checkout attempts; filter by Paid for money received',
+  customer_payment: 'Money customers paid for their bookings (refunds are listed separately)',
   platform_commission: 'Pending until the booking is completed, then available',
   vendor_earning: 'Owed to vendors: pending, then available after completion',
   vendor_payout: 'Recorded payouts, pending and paid',

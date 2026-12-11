@@ -1,0 +1,31 @@
+/* Shared image upload pieces (ImageField, ImageGallery): Fiesta tokens, works in LTR and RTL. */
+.fx-image-field__row { display: flex; align-items: center; gap: var(--fx-s4, 16px); flex-wrap: wrap; }
+.fx-image-field__preview {
+  display: grid; place-items: center; width: 96px; height: 96px; flex: none; overflow: hidden;
+  border: 1px solid var(--fx-line); border-radius: var(--fx-radius-input, 12px); background: var(--fx-cream);
+}
+.fx-image-field__preview.is-round { border-radius: 50%; }
+.fx-image-field__preview.is-busy { opacity: 0.6; }
+.fx-image-field__preview img { width: 100%; height: 100%; object-fit: cover; }
+.fx-image-field__empty { font-size: 28px; color: var(--fx-ink-soft); }
+.fx-image-field__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.fx-gallery { display: grid; gap: var(--fx-s3, 12px); }
+.fx-gallery__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--fx-s3, 12px); margin: 0; padding: 0; list-style: none; }
+.fx-gallery__item { display: grid; gap: 6px; padding: 6px; border: 1px solid var(--fx-line); border-radius: var(--fx-radius-card, 16px); background: #FFFFFF; }
+.fx-gallery__item.is-pending { border-style: dashed; background: var(--fx-cream); }
+.fx-gallery__item[aria-busy='true'] { opacity: 0.6; }
+.fx-gallery__item img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: calc(var(--fx-radius-input, 12px) - 2px); background: var(--fx-cream); }
+.fx-gallery__actions { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
+.fx-gallery__link { min-height: 32px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--fx-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.fx-gallery__link.is-danger { color: var(--fx-danger, #B4443B); }
+.fx-gallery__link:disabled { opacity: 0.5; cursor: default; }
+.fx-gallery__empty { margin: 0; padding: var(--fx-s4, 16px); border: 1px dashed var(--fx-line); border-radius: var(--fx-radius-card, 16px); text-align: center; color: var(--fx-ink-soft); }
+.fx-gallery__pending { display: grid; gap: 8px; }
+.fx-gallery__errors { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.fx-gallery__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+@media (max-width: 560px) { .fx-gallery__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.fx-image-confirm { display: grid; gap: var(--fx-s4, 16px); }
+.fx-image-confirm p { margin: 0; color: var(--fx-ink-soft); }
+.fx-image-confirm__actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }

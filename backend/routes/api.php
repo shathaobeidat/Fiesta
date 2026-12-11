@@ -14,6 +14,13 @@ use App\Http\Controllers\Admin\VendorController;
 use App\Http\Controllers\Api\AuthController as CustomerAuthController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\CartController;
+use App\Http\Controllers\Api\Vendor\AvailabilityController as VendorAvailabilityController;
+use App\Http\Controllers\Api\Vendor\EarningsController as VendorEarningsController;
+use App\Http\Controllers\Api\Vendor\OverviewController as VendorOverviewController;
+use App\Http\Controllers\Api\Vendor\ProfileController as VendorProfileController;
+use App\Http\Controllers\Api\Vendor\ProfileImageController as VendorProfileImageController;
+use App\Http\Controllers\Api\Vendor\ServiceController as VendorServiceController;
+use App\Http\Controllers\Api\Vendor\ServiceImageController as VendorServiceImageController;
 use App\Http\Controllers\Api\VendorBookingController;
 use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\CheckoutController;
@@ -43,6 +50,7 @@ Route::middleware('throttle:public-api')->group(function () {
     Route::get('services/{id}', [ServiceController::class, 'show']);
     Route::get('services/{id}/availability', [ServiceController::class, 'availability']);
     Route::get('services/{id}/availability/month', [ServiceController::class, 'availabilityMonth']);
+    Route::get('availability/month', [ServiceController::class, 'availabilityCombined']); // checkout calendar for the bag
     Route::post('services/{id}/quote', [ServiceController::class, 'quote']);
 
     Route::get('packages', [PackageController::class, 'index']);
@@ -64,6 +72,7 @@ Route::middleware('throttle:public-api')->group(function () {
 
 Route::prefix('auth')->group(function () {
     Route::post('register', [CustomerAuthController::class, 'register'])->middleware('throttle:customer-auth');
+    Route::post('register-provider', [CustomerAuthController::class, 'registerProvider'])->middleware('throttle:customer-auth');
     Route::post('login', [CustomerAuthController::class, 'login'])->middleware('throttle:customer-auth');
     Route::post('forgot-password', [CustomerAuthController::class, 'forgotPassword'])->middleware('throttle:customer-auth');
     Route::post('reset-password', [CustomerAuthController::class, 'resetPassword'])->middleware('throttle:customer-auth');
@@ -71,16 +80,52 @@ Route::prefix('auth')->group(function () {
     Route::get('me', [CustomerAuthController::class, 'me'])->middleware(['auth:sanctum', 'customer_or_vendor']);
 });
 
-// Vendor dashboard (minimal version, 2026-12-05): the provider's paid bookings.
+// Provider dashboard (2026-12-08): approved, active providers only; every query is scoped to the signed-in provider.
 Route::middleware(['auth:sanctum', 'vendor', 'throttle:public-api'])->prefix('vendor')->group(function () {
+    Route::get('overview', VendorOverviewController::class);
+
     Route::get('bookings', [VendorBookingController::class, 'index']);
+    Route::get('bookings/{id}', [VendorBookingController::class, 'show'])->whereNumber('id');
     Route::patch('bookings/{id}/status', [VendorBookingController::class, 'updateStatus'])->whereNumber('id');
     Route::post('bookings/{id}/cancel', [VendorBookingController::class, 'cancel'])->whereNumber('id');
+
+    Route::get('services', [VendorServiceController::class, 'index']);
+    Route::post('services', [VendorServiceController::class, 'store']);
+    Route::get('services/{id}', [VendorServiceController::class, 'show'])->whereNumber('id');
+    Route::patch('services/{id}', [VendorServiceController::class, 'update'])->whereNumber('id');
+    Route::patch('services/{id}/availability', [VendorAvailabilityController::class, 'updateService'])->whereNumber('id');
+    Route::post('services/{id}/images', [VendorServiceImageController::class, 'store'])->whereNumber('id');
+    Route::post('services/{id}/images/{imageId}/replace', [VendorServiceImageController::class, 'replace'])->whereNumber(['id', 'imageId']);
+    Route::patch('services/{id}/images/{imageId}/primary', [VendorServiceImageController::class, 'primary'])->whereNumber(['id', 'imageId']);
+    Route::delete('services/{id}/images/{imageId}', [VendorServiceImageController::class, 'destroy'])->whereNumber(['id', 'imageId']);
+
+    Route::get('availability', [VendorAvailabilityController::class, 'index']);
+    Route::patch('availability/limits', [VendorAvailabilityController::class, 'updateLimits']);
+    Route::post('availability/blocks', [VendorAvailabilityController::class, 'storeBlock']);
+    Route::delete('availability/blocks/{id}', [VendorAvailabilityController::class, 'destroyBlock'])->whereNumber('id');
+
+    Route::get('earnings', VendorEarningsController::class);
+
+    Route::get('profile', [VendorProfileController::class, 'show']);
+    Route::patch('profile', [VendorProfileController::class, 'update']);
+    Route::post('profile/logo', [VendorProfileImageController::class, 'storeLogo']);
+    Route::delete('profile/logo', [VendorProfileImageController::class, 'destroyLogo']);
+    Route::post('profile/portfolio', [VendorProfileImageController::class, 'storePortfolio']);
+    Route::post('profile/portfolio/{index}/replace', [VendorProfileImageController::class, 'replacePortfolio'])->whereNumber('index');
+    Route::delete('profile/portfolio/{index}', [VendorProfileImageController::class, 'destroyPortfolio'])->whereNumber('index');
+
+    // The provider's personal profile (their own account, not the business).
+    Route::put('me/profile', [CustomerAuthController::class, 'updateProfile']);
+    Route::put('me/password', [CustomerAuthController::class, 'updatePassword']);
+    Route::post('me/avatar', [CustomerAuthController::class, 'updateAvatar']);
+    Route::delete('me/avatar', [CustomerAuthController::class, 'destroyAvatar']);
 });
 
 Route::middleware(['auth:sanctum', 'customer', 'throttle:public-api'])->group(function () {
     Route::put('me/profile', [CustomerAuthController::class, 'updateProfile']);
     Route::put('me/password', [CustomerAuthController::class, 'updatePassword']);
+    Route::post('me/avatar', [CustomerAuthController::class, 'updateAvatar']);
+    Route::delete('me/avatar', [CustomerAuthController::class, 'destroyAvatar']);
 
     Route::get('cart', [CartController::class, 'index']);
     Route::post('cart', [CartController::class, 'store']);
@@ -91,7 +136,6 @@ Route::middleware(['auth:sanctum', 'customer', 'throttle:public-api'])->group(fu
     Route::post('checkout', [CheckoutController::class, 'store']);
     Route::post('checkout/preview', [CheckoutController::class, 'preview']);
     Route::get('checkout/{group}', [CheckoutController::class, 'show'])->whereUuid('group');
-    Route::post('checkout/{group}/pay', [CheckoutController::class, 'payAgain'])->whereUuid('group');
 
     Route::get('me/favorites', [FavoriteController::class, 'index']);
     Route::post('me/favorites/toggle', [FavoriteController::class, 'toggle']);

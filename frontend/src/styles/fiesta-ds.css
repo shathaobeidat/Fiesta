@@ -78,7 +78,7 @@
   --fx-gutter: clamp(16px, 2.6vw, 48px);
   --fx-container-read: 1320px;              /* detail, form and checkout pages: a comfortable reading width */
   --fx-page-top: clamp(20px, 2.4vw, 32px);  /* header → first line of a page */
-  --fx-section-gap: clamp(56px, 6vw, 88px);  /* between homepage sections */
+  --fx-section-gap: clamp(48px, 5vw, 72px);  /* between homepage sections */
   --fx-block-gap: clamp(28px, 3vw, 40px);    /* between blocks inside a page */
 }
 

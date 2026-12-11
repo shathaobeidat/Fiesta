@@ -37,7 +37,7 @@ export default function ServiceDetails() {
   const s = data.data
   const name = pick(s, 'name')
   const rules = s.booking_rules ?? {}
-  const unit = lang === 'ar' || !s.pricing_unit ? t(`common.per.${s.pricing_method}`) : s.pricing_unit
+  const unit = t(`common.per.${s.pricing_method}`)
   const advance = rules.advance_notice_days ?? 0
 
   return (
@@ -104,14 +104,8 @@ export default function ServiceDetails() {
                 </div>
                 {s.quantity_based && rules.min_quantity && (
                   <div className="sd-fact">
-                    <span className="sd-label">{t('detail.minQuantity')}</span>
+                    <span className="sd-label">{s.hourly || s.pricing_method === 'duration' ? t('detail.minHours') : t('detail.minQuantity')}</span>
                     <strong>{rules.min_quantity}</strong>
-                  </div>
-                )}
-                {s.duration_minutes > 0 && (
-                  <div className="sd-fact">
-                    <span className="sd-label">{t('detail.duration')}</span>
-                    <strong>{s.duration_minutes % 60 === 0 ? t('detail.hoursN', { n: s.duration_minutes / 60 }) : t('detail.minutes', { n: s.duration_minutes })}</strong>
                   </div>
                 )}
               </div>

@@ -3,6 +3,7 @@
 namespace App\Services\Booking;
 
 use App\Models\CartItem;
+use App\Models\CheckoutAttempt;
 use App\Models\FinancialTransaction;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -13,29 +14,28 @@ use App\Services\Payments\StripeGateway;
 use App\Support\Money;
 use App\Support\StripeAmount;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use App\Support\Localized;
 use Stripe\Checkout\Session;
 use Stripe\Exception\ApiErrorException;
 use Throwable;
 
 /**
- * Turns the customer's bag into independent bookings and takes payment with Stripe.
+ * Takes payment for the customer's bag with Stripe and turns it into independent bookings.
  *
- * Approved rule (2026-12-02): NOTHING is reserved before a successful payment.
- * The bag and an open Stripe page do not take the slot, and the provider never sees unpaid bookings.
- *
- * Flow:
- *  1. start(): every bag line → one Order (pending_payment, invisible to the provider) + one
- *     OrderItem (price snapshots), all sharing a checkout_group; one Stripe page for all of them.
- *  2. recordPaid() (webhook, or when the customer returns): for each booking the slot is
- *     checked again under a lock. Still free → confirmed (commission + provider earning recorded).
- *     Taken meanwhile by another paid booking → that booking's amount is refunded automatically.
- *  3. payAgain(): the customer may open a new Stripe page as often as needed; older pages are
- *     closed first so the same booking can never be paid twice.
+ * Lifecycle (approved 2026-12-11): a booking exists only once it is paid.
+ *  1. start(): every bag line is re-validated and planned (price, time, snapshots). One
+ *     CheckoutAttempt keeps the plan and one Stripe page charges for it. Nothing is reserved,
+ *     no booking is created and the bag is not touched: unpaid lines stay in the bag.
+ *  2. recordPaid() (webhook, or when the customer returns): for each planned booking the time is
+ *     checked again under a lock. Still free → an active booking (commission and provider
+ *     earning recorded). Taken meanwhile → a cancelled booking with its amount refunded
+ *     automatically. The paid lines then leave the bag.
+ *  3. A new checkout closes the customer's older open pages first, so the same bag line can
+ *     never be paid twice.
  */
 class CheckoutService
 {
@@ -51,12 +51,12 @@ class CheckoutService
     // 1. Start checkout
     // ---------------------------------------------------------------------
 
-    /** @return array{checkout_group:string, url:string, bookings:Collection} */
     /**
      * @param  array|null  $event  the Checkout event details for service lines:
      *                             {event_date, event_time, delivery_area, event_address} (approved 2026-12-04).
      *                             Each service gets its provider's latest free slot at or before event_time.
      *                             Package lines keep the date chosen in the Planner / on the package page.
+     * @return array{checkout_group:string, url:string, bookings:array}
      */
     public function start(User $customer, ?array $cartItemIds = null, ?array $event = null, ?array $location = null): array
     {
@@ -75,33 +75,54 @@ class CheckoutService
             throw ValidationException::withMessages(['cart' => __('Your bag is empty.')]);
         }
 
+        // An older page may have been paid just now; otherwise it is closed so these lines are paid only once.
+        $this->closeOpenPages($customer);
+        $items = $items->filter(fn (CartItem $item) => CartItem::whereKey($item->id)->exists())->values();
+        if ($items->isEmpty()) {
+            throw ValidationException::withMessages(['payment' => __('This checkout has just been paid.')]);
+        }
+
         $group = (string) Str::uuid();
         $expiresAt = $this->pageExpiry();
 
         // Every line is re-validated (price rules, options, area, and that the slot is free right now).
         // A package line becomes one booking per service, all in the same checkout group.
         $placesUsed = []; // provider id => places this checkout already takes that day (provider limits)
-        $orders = DB::transaction(fn () => $items->flatMap(fn (CartItem $item) => $item->item_type === 'package'
-            ? $this->createPackageBookings($customer, $item, $group, $expiresAt, $details)
-            : [$this->createBooking($customer, $item, $group, $expiresAt, $event, $placesUsed, $details + ['event_end_time' => isset($event['event_end_time']) ? $event['event_end_time'].':00' : null])])->values());
+        $planned = $items->flatMap(fn (CartItem $item) => $item->item_type === 'package'
+            ? $this->planPackageBookings($customer, $item, $details)
+            : [$this->planBooking($item, $event, $placesUsed, $details + ['event_end_time' => isset($event['event_end_time']) ? $event['event_end_time'].':00' : null])])->values()->all();
+
+        $attempt = CheckoutAttempt::create([
+            'checkout_group' => $group,
+            'customer_id' => $customer->id,
+            'status' => CheckoutAttempt::STATUS_OPEN,
+            'amount' => Money::format(array_sum(array_map(fn ($b) => Money::toFils($b['total']), $planned))),
+            'currency' => config('fiesta.currency'),
+            'cart_item_ids' => $items->pluck('id')->all(),
+            'bookings' => $planned,
+            'expires_at' => $expiresAt,
+        ]);
 
         try {
-            $session = $this->openStripePage($customer, $group, $orders, $expiresAt);
+            $session = $this->openStripePage($customer, $attempt, $expiresAt);
         } catch (Throwable $e) {
-            $this->closeAfterStripeError($orders, $e);
+            $attempt->forceFill(['status' => CheckoutAttempt::STATUS_FAILED, 'failure_reason' => 'The payment page could not be opened.'])->save();
+            if ($e instanceof ValidationException) {
+                throw $e;
+            }
+            report($e);
+            throw ValidationException::withMessages(['payment' => __('We could not open the payment page. Your bag is unchanged; please try again.')]);
         }
 
-        // The lines are now waiting for payment; they leave the bag.
-        CartItem::whereIn('id', $items->pluck('id'))->delete();
-
-        return ['checkout_group' => $group, 'url' => $session->url, 'bookings' => $orders];
+        // The bag is unchanged: its lines leave only when this payment succeeds.
+        return ['checkout_group' => $group, 'url' => $session->url, 'bookings' => $planned];
     }
 
-    private function createBooking(User $customer, CartItem $item, string $group, CarbonImmutable $expiresAt, ?array $event, array &$placesUsed, array $details = []): Order
+    private function planBooking(CartItem $item, ?array $event, array &$placesUsed, array $details = []): array
     {
         [$service, $quote, $slot, $eventDate, $address] = $this->planServiceLine($item, $event, $placesUsed);
 
-        return $this->storeBooking($customer, $item, $group, $expiresAt, $service, $quote, $slot, $eventDate, $item->guest_count, null, $address, $details);
+        return $this->bookingPlan($item, $service, $quote, $slot, $eventDate, $item->guest_count, null, $address, $details);
     }
 
     /**
@@ -164,7 +185,7 @@ class CheckoutService
                     $total = $quote['total'];
                     $lines[] = [
                         'id' => $item->id, 'type' => 'service', 'available' => true, 'problem' => null,
-                        'service_id' => $service->id, 'start_time' => $slot['start'], 'end_time' => $slot['end'],
+                        'service_id' => $service->id, 'start_time' => $slot['start'], 'end_time' => $this->bookedEnd($service, $slot, (int) $quote['units']),
                         'subtotal' => $quote['subtotal'], 'delivery_fee' => $quote['delivery_fee'], 'total' => $total,
                     ];
                 } catch (ValidationException $e) {
@@ -191,7 +212,7 @@ class CheckoutService
     }
 
     /** One booking per service of the package; the whole package is re-priced and re-scheduled first. */
-    private function createPackageBookings(User $customer, CartItem $item, string $group, CarbonImmutable $expiresAt, array $details = []): array
+    private function planPackageBookings(User $customer, CartItem $item, array $details = []): array
     {
         $package = $this->packages->findPackage((int) $item->package_id, $customer);
         if (! $package) {
@@ -201,110 +222,133 @@ class CheckoutService
         $choices = $this->packages->choices($item);
         $quote = $this->packages->quote($package, $choices);
 
-        return array_map(fn (array $line) => $this->storeBooking(
-            $customer, $item, $group, $expiresAt, $line['service'], $line['quote'], $line['slot'],
+        return array_map(fn (array $line) => $this->bookingPlan(
+            $item, $line['service'], $line['quote'], $line['slot'],
             $choices['event_date'], $package->guest_count, $package->id, null, $details,
         ), $quote['lines']);
     }
 
-    private function storeBooking(
-        User $customer, CartItem $item, string $group, CarbonImmutable $expiresAt,
-        Service $service, array $quote, array $slot, string $eventDate, ?int $guestCount, ?int $packageId, ?string $address = null,
+    /**
+     * Everything one booking will need once paid: prices, commission, time and snapshots of the
+     * service as it is now (later edits by the provider never change it). Nothing is saved here.
+     */
+    private function bookingPlan(
+        CartItem $item, Service $service, array $quote, array $slot, string $eventDate, ?int $guestCount, ?int $packageId, ?string $address = null,
         array $details = [],
-    ): Order {
+    ): array {
         $subtotal = Money::toFils($quote['subtotal']);
         $discount = Money::toFils($quote['discount_amount']);
         $providerDiscount = Money::toFils($quote['provider_discount_amount'] ?? '0');
-        $delivery = Money::toFils($quote['delivery_fee']);
-        $total = Money::toFils($quote['total']);
 
         // Commission on the genuine price minus Fiesta's share of any package discount. Delivery is excluded.
         $rate = (float) config('fiesta.commission_rate');
-        $commission = $this->pricing->commissionFils($subtotal, $discount, $providerDiscount, $rate);
 
-        $order = new Order([
-            'customer_id' => $customer->id,
-            'event_address' => $address ?? $item->event_address,
-            'delivery_area' => $quote['delivery_area'],
-            'notes' => $item->notes,
-        ]);
-        $order->forceFill([
-            'order_reference' => 'FST-'.now()->format('ymd').'-'.Str::upper(Str::random(6)),
-            'checkout_group' => $group,
+        return [
+            'cart_item_id' => $item->id,
+            'reference' => 'FST-'.now()->format('ymd').'-'.Str::upper(Str::random(6)),
             'vendor_id' => $service->vendor_id,
-            'delivery_fee' => Money::format($delivery),
-            'subtotal' => Money::format($subtotal),
-            'discount_amount' => Money::format($discount),
-            'provider_discount_amount' => Money::format($providerDiscount),
-            'total_amount' => Money::format($total),
-            'commission_rate' => $rate,
-            'commission_amount' => Money::format($commission),
-            'status' => Order::STATUS_PENDING_PAYMENT,
-            'payment_status' => 'pending',
-            'expires_at' => $expiresAt, // only "pay before" for this page; reserves nothing
-            'event_end_time' => $details['event_end_time'] ?? null,
-            'location_lat' => $details['location_lat'] ?? null,
-            'location_lng' => $details['location_lng'] ?? null,
-        ])->save();
-
-        OrderItem::create([
-            'order_id' => $order->id,
             'service_id' => $service->id,
             'package_id' => $packageId,
-            'service_name_snapshot' => $service->name,
-            'pricing_method_snapshot' => $service->pricing_method,
-            'quantity' => $quote['units'],
+            'service_name' => $service->name,
+            'pricing_method' => $service->pricing_method,
+            'units' => $quote['units'],
             'guest_count' => $guestCount,
             'event_date' => $eventDate,
-            'start_time' => $slot['start'].':00',
-            'end_time' => $slot['end'].':00',
-            'unit_price_snapshot' => $quote['unit_price'],
-            'total_price_snapshot' => $quote['base_amount'],
+            'start_time' => $slot['start'],
+            'end_time' => $this->bookedEnd($service, $slot, (int) $quote['units']),
+            'unit_price' => $quote['unit_price'],
+            'base_amount' => $quote['base_amount'],
             // Add-ons and the customer's choices (size, flavour...), as agreed at booking time.
-            'options_snapshot' => array_merge($quote['options'], array_map(fn ($c) => [
+            'options' => array_merge($quote['options'], array_map(fn ($c) => [
                 'key' => $c['group'].':'.$c['key'],
                 'name' => $c['group_name'].': '.$c['name'],
                 'name_ar' => ($c['group_name_ar'] ?? $c['group_name']).': '.($c['name_ar'] ?? $c['name']),
                 'price' => $c['price'],
             ], $quote['choices'] ?? [])),
+            'subtotal' => Money::format($subtotal),
+            'discount_amount' => Money::format($discount),
+            'provider_discount_amount' => Money::format($providerDiscount),
+            'delivery_fee' => Money::format(Money::toFils($quote['delivery_fee'])),
+            'total' => Money::format(Money::toFils($quote['total'])),
+            'commission_rate' => $rate,
+            'commission_amount' => Money::format($this->pricing->commissionFils($subtotal, $discount, $providerDiscount, $rate)),
+            'delivery_area' => $quote['delivery_area'],
+            'event_address' => $address ?? $item->event_address,
+            'notes' => $item->notes,
+            'event_end_time' => $details['event_end_time'] ?? null,
+            'location_lat' => $details['location_lat'] ?? null,
+            'location_lng' => $details['location_lng'] ?? null,
+        ];
+    }
+
+    /**
+     * When the booking ends. Hourly services (photography) last the hours the customer booked,
+     * which must end by closing time (working hours); other services have only a start time.
+     */
+    private function bookedEnd(Service $service, array $slot, int $hours): ?string
+    {
+        if (! $service->isHourly()) {
+            return null;
+        }
+        $start = CarbonImmutable::createFromFormat('H:i', substr($slot['start'], 0, 5));
+        $close = CarbonImmutable::createFromFormat('H:i', AvailabilityService::hours()['close']);
+        $maxHours = max(0, intdiv((int) $start->diffInMinutes($close, false), 60));
+        if ($hours > $maxHours) {
+            throw ValidationException::withMessages(['quantity' => __(':service can be booked for up to :n hours at this time.', ['service' => Localized::name($service), 'n' => $maxHours])]);
+        }
+
+        return $start->addHours($hours)->format('H:i');
+    }
+
+    /** Saves one paid booking from its plan (confirmed, or cancelled when its time was taken). */
+    private function createOrder(CheckoutAttempt $attempt, array $plan, string $status, ?string $reason = null): Order
+    {
+        $now = now();
+        $order = new Order([
+            'customer_id' => $attempt->customer_id,
+            'event_address' => $plan['event_address'],
+            'delivery_area' => $plan['delivery_area'],
+            'notes' => $plan['notes'],
+        ]);
+        $order->forceFill([
+            'order_reference' => $plan['reference'],
+            'checkout_group' => $attempt->checkout_group,
+            'vendor_id' => $plan['vendor_id'],
+            'delivery_fee' => $plan['delivery_fee'],
+            'subtotal' => $plan['subtotal'],
+            'discount_amount' => $plan['discount_amount'],
+            'provider_discount_amount' => $plan['provider_discount_amount'],
+            'total_amount' => $plan['total'],
+            'commission_rate' => $plan['commission_rate'],
+            'commission_amount' => $plan['commission_amount'],
+            'status' => $status,
+            'payment_status' => 'paid',
+            'paid_at' => $now,
+            'active_at' => $status === Order::STATUS_ACTIVE ? $now : null, // paid: waiting to be prepared
+            'cancelled_at' => $status === Order::STATUS_CANCELLED ? $now : null,
+            'cancellation_reason' => $reason,
+            'event_end_time' => $plan['event_end_time'],
+            'location_lat' => $plan['location_lat'],
+            'location_lng' => $plan['location_lng'],
+        ])->save();
+
+        OrderItem::create([
+            'order_id' => $order->id,
+            'service_id' => $plan['service_id'],
+            'package_id' => $plan['package_id'],
+            'service_name_snapshot' => $plan['service_name'],
+            'pricing_method_snapshot' => $plan['pricing_method'],
+            'quantity' => $plan['units'],
+            'guest_count' => $plan['guest_count'],
+            'event_date' => $plan['event_date'],
+            'start_time' => $plan['start_time'].':00',
+            'end_time' => $plan['end_time'] ? $plan['end_time'].':00' : null, // only hourly services have an end
+            'unit_price_snapshot' => $plan['unit_price'],
+            'total_price_snapshot' => $plan['base_amount'],
+            'options_snapshot' => $plan['options'],
         ]);
 
         return $order->load('item.service');
-    }
-
-    // ---------------------------------------------------------------------
-    // 3. Pay again (customer closed or cancelled the Stripe page) — no limit
-    // ---------------------------------------------------------------------
-
-    public function payAgain(User $customer, string $group): string
-    {
-        // A previous page may have been paid just now (webhook not received yet).
-        $this->reconcile($customer, $group);
-
-        // Unpaid bookings can be paid again at any time (even after an earlier page expired),
-        // as long as the slot is still free. Paid or refunded ones are never charged again.
-        $orders = $this->groupOrders($customer, $group)
-            ->filter(fn (Order $o) => $o->isAwaitingPayment())
-            ->values();
-
-        if ($orders->isEmpty()) {
-            throw ValidationException::withMessages(['payment' => __('There is nothing left to pay for this checkout.')]);
-        }
-
-        // Tell the customer now if a slot was taken meanwhile, instead of charging and refunding.
-        foreach ($orders as $order) {
-            if (! $this->slotStillFree($order)) {
-                throw ValidationException::withMessages(['payment' => __('The time for :service has just been booked by someone else. Please choose another time.', ['service' => $order->item->service_name_snapshot])]);
-            }
-        }
-
-        // Close older Stripe pages so the same bookings can never be paid twice.
-        $this->closeOpenPages($orders);
-
-        $expiresAt = $this->pageExpiry();
-        $orders->each(fn (Order $o) => $o->forceFill(['status' => Order::STATUS_PENDING_PAYMENT, 'expires_at' => $expiresAt])->save());
-
-        return $this->openStripePage($customer, $group, $orders, $expiresAt)->url;
     }
 
     // ---------------------------------------------------------------------
@@ -319,71 +363,70 @@ class CheckoutService
         }
 
         return DB::transaction(function () use ($session): bool {
-            $attempts = FinancialTransaction::where('stripe_session_id', $session->id)
-                ->where('type', FinancialTransaction::TYPE_CUSTOMER_PAYMENT)
-                ->lockForUpdate()
-                ->get();
-
-            if ($attempts->isEmpty()) {
+            $attempt = CheckoutAttempt::where('stripe_session_id', $session->id)->lockForUpdate()->first();
+            if (! $attempt) {
                 return false;
+            }
+            if ($attempt->status === CheckoutAttempt::STATUS_PAID) {
+                return true; // already recorded (the webhook and the return page can both arrive)
             }
 
             // The amount Stripe collected must equal what we asked for (each booking converted on its own, like the line items).
-            if ($attempts->sum(fn ($a) => StripeAmount::fromFils(Money::toFils($a->amount))) !== (int) $session->amount_total) {
+            $expected = array_sum(array_map(fn ($b) => StripeAmount::fromFils(Money::toFils($b['total'])), $attempt->bookings ?? []));
+            if ($expected !== (int) $session->amount_total) {
                 Log::warning('Stripe amount mismatch', ['session' => $session->id, 'amount_total' => $session->amount_total]);
 
                 return false;
             }
 
             $paymentIntent = is_string($session->payment_intent) ? $session->payment_intent : null;
+            $attempt->forceFill(['status' => CheckoutAttempt::STATUS_PAID, 'paid_at' => now(), 'failure_reason' => null])->save();
 
-            foreach ($attempts as $attempt) {
-                if ($attempt->status === 'paid') {
-                    continue; // already recorded (the webhook and the return page can both arrive)
-                }
-
-                $attempt->forceFill(['status' => 'paid', 'paid_at' => now(), 'stripe_payment_intent_id' => $paymentIntent, 'failure_reason' => null])->save();
-
-                $order = Order::with('item.service')->lockForUpdate()->find($attempt->order_id);
-
+            foreach ($attempt->bookings as $plan) {
                 // Lock the provider, then the service, so two payments for the last place
                 // (of the service, or of the provider's daily/weekly limit) are decided one after the other.
                 // Always provider first, then service: the same order everywhere avoids deadlocks.
-                User::whereKey($order->vendor_id)->lockForUpdate()->first();
-                Service::whereKey($order->item->service_id)->lockForUpdate()->first();
+                User::whereKey($plan['vendor_id'])->lockForUpdate()->first();
+                $service = Service::with(['rule', 'vendor'])->whereKey($plan['service_id'])->lockForUpdate()->first();
 
-                if ($order->payment_status === 'paid') {
-                    $this->refund($order, $attempt, 'This booking was already paid.');
-                } elseif (! $this->slotStillFree($order)) {
-                    $this->refund($order, $attempt, 'The time was booked by another customer before this payment completed.');
-                } else {
+                if ($service && $this->slotStillFree($service, $plan['event_date'], $plan['start_time'])) {
+                    $order = $this->createOrder($attempt, $plan, Order::STATUS_ACTIVE);
+                    $this->recordPayment($order, $session->id, $paymentIntent);
                     $this->confirm($order);
+                } else {
+                    $reason = 'The time was booked by another customer before this payment completed.';
+                    $order = $this->createOrder($attempt, $plan, Order::STATUS_CANCELLED, $reason);
+                    $this->refund($order, $this->recordPayment($order, $session->id, $paymentIntent), $reason);
                 }
             }
+
+            // The paid lines leave the bag; lines that were not part of this payment stay.
+            CartItem::where('user_id', $attempt->customer_id)->whereIn('id', $attempt->cart_item_ids ?? [])->delete();
 
             return true;
         });
     }
 
-    /** A Stripe page expired or its payment failed: that attempt is closed. */
+    /** A Stripe page expired or its payment failed: that attempt is closed and the bag stays as it is. */
     public function recordFailed(Session $session, string $reason): void
     {
-        FinancialTransaction::where('stripe_session_id', $session->id)
-            ->where('type', FinancialTransaction::TYPE_CUSTOMER_PAYMENT)
-            ->where('status', 'pending')
-            ->update(['status' => 'failed', 'failure_reason' => $reason, 'updated_at' => now()]);
+        CheckoutAttempt::where('stripe_session_id', $session->id)
+            ->where('status', CheckoutAttempt::STATUS_OPEN)
+            ->update([
+                'status' => $session->status === 'expired' ? CheckoutAttempt::STATUS_EXPIRED : CheckoutAttempt::STATUS_FAILED,
+                'failure_reason' => $reason,
+                'updated_at' => now(),
+            ]);
     }
 
     /** When the customer comes back from Stripe, ask Stripe directly (works even before the webhook arrives). */
     public function reconcile(User $customer, string $group, ?string $sessionId = null): void
     {
-        $orderIds = $this->groupOrders($customer, $group)->pluck('id');
-
-        $sessionIds = FinancialTransaction::whereIn('order_id', $orderIds)
-            ->where('type', FinancialTransaction::TYPE_CUSTOMER_PAYMENT)
-            ->where('status', 'pending')
+        $sessionIds = CheckoutAttempt::where('customer_id', $customer->id)
+            ->where('checkout_group', $group)
+            ->where('status', CheckoutAttempt::STATUS_OPEN)
+            ->whereNotNull('stripe_session_id')
             ->when($sessionId, fn ($q) => $q->where('stripe_session_id', $sessionId))
-            ->distinct()
             ->pluck('stripe_session_id');
 
         foreach ($sessionIds as $id) {
@@ -395,20 +438,26 @@ class CheckoutService
         }
     }
 
+    /** The customer's payment for one booking (its share of the Stripe checkout). */
+    private function recordPayment(Order $order, string $sessionId, ?string $paymentIntent): FinancialTransaction
+    {
+        return FinancialTransaction::create([
+            'order_id' => $order->id,
+            'type' => FinancialTransaction::TYPE_CUSTOMER_PAYMENT,
+            'amount' => $order->total_amount,
+            'currency' => config('fiesta.currency'),
+            'status' => 'paid',
+            'payment_method' => 'stripe',
+            'stripe_session_id' => $sessionId,
+            'stripe_payment_intent_id' => $paymentIntent,
+            'paid_at' => now(),
+        ]);
+    }
+
     // ---------------------------------------------------------------------
 
     private function confirm(Order $order): void
     {
-        $now = now();
-
-        $order->forceFill([
-            'payment_status' => 'paid',
-            'paid_at' => $now,
-            'status' => Order::STATUS_CONFIRMED,
-            'confirmed_at' => $now,
-            'expires_at' => null,
-        ])->save();
-
         $commission = Money::toFils($order->commission_amount);
         $earning = Money::toFils($order->total_amount) - $commission; // includes the full delivery fee
 
@@ -423,10 +472,6 @@ class CheckoutService
             'type' => FinancialTransaction::TYPE_VENDOR_EARNING,
             'amount' => Money::format($earning), 'currency' => config('fiesta.currency'), 'status' => 'pending',
         ]);
-
-        // Any other open page for this booking is no longer needed.
-        $order->paymentAttempts()->where('status', 'pending')
-            ->update(['status' => 'failed', 'failure_reason' => 'Another payment for this booking succeeded.', 'updated_at' => $now]);
 
         // Tell the provider once the payment is saved: what, when and where (with the pinned location).
         // A mail problem must never undo a payment, so it is only reported.
@@ -443,14 +488,14 @@ class CheckoutService
      * Gives this booking's amount back to the customer through Stripe.
      * If Stripe refuses, the refund is recorded as "pending" so Fiesta can return it manually.
      */
-    private function refund(Order $order, FinancialTransaction $attempt, string $reason): void
+    private function refund(Order $order, FinancialTransaction $payment, string $reason): void
     {
-        $fils = Money::toFils($attempt->amount);
+        $fils = Money::toFils($payment->amount);
         $refundId = null;
         $error = null;
 
         try {
-            $refundId = $this->stripe->refund((string) $attempt->stripe_payment_intent_id, $fils, 'fiesta-refund-'.$attempt->id);
+            $refundId = $this->stripe->refund((string) $payment->stripe_payment_intent_id, $fils, 'fiesta-refund-'.$payment->id);
         } catch (Throwable $e) {
             report($e);
             $error = 'Automatic refund failed; Fiesta must refund this amount manually.';
@@ -468,27 +513,20 @@ class CheckoutService
             'failure_reason' => trim($reason.' '.($error ?? '')),
         ]);
 
-        // A second payment for an already confirmed booking leaves the booking as it is.
-        if ($order->payment_status !== 'paid') {
-            $order->forceFill([
-                'status' => Order::STATUS_EXPIRED,
-                'payment_status' => $refundId ? 'refunded' : 'paid',
-                'paid_at' => now(),
-                'expires_at' => null,
-            ])->save();
+        // The money is back with the customer; if Stripe refused, the booking stays "paid" until Fiesta refunds it.
+        if ($refundId) {
+            $order->forceFill(['payment_status' => 'refunded'])->save();
         }
     }
 
-    private function openStripePage(User $customer, string $group, Collection $orders, CarbonImmutable $expiresAt): Session
+    private function openStripePage(User $customer, CheckoutAttempt $attempt, CarbonImmutable $expiresAt): Session
     {
-        $lineItems = $orders->map(function (Order $order) {
-            $fils = Money::toFils($order->total_amount);
+        $lineItems = array_map(function (array $plan) {
+            $fils = Money::toFils($plan['total']);
             if (StripeAmount::isDinar() && $fils % 10 !== 0) {
                 // Stripe charges JOD in multiples of 10 fils (0.010 JOD).
                 throw ValidationException::withMessages(['payment' => __('This amount cannot be charged online. Please contact Fiesta support.')]);
             }
-
-            $item = $order->item;
 
             return [
                 'quantity' => 1,
@@ -496,15 +534,15 @@ class CheckoutService
                     'currency' => StripeAmount::currency(),
                     'unit_amount' => StripeAmount::fromFils($fils),
                     'product_data' => [
-                        'name' => $item->service_name_snapshot,
-                        'description' => sprintf('%s · %s %s · %s', $order->order_reference, $item->event_date->toDateString(), substr($item->start_time, 0, 5), $order->delivery_area),
+                        'name' => $plan['service_name'],
+                        'description' => sprintf('%s · %s %s · %s', $plan['reference'], $plan['event_date'], $plan['start_time'], $plan['delivery_area']),
                     ],
                 ],
             ];
-        })->values()->all();
+        }, $attempt->bookings);
 
         $frontend = config('fiesta.frontend_url');
-        $pageNumber = FinancialTransaction::whereIn('order_id', $orders->pluck('id'))->distinct()->count('stripe_session_id') + 1;
+        $group = $attempt->checkout_group;
 
         $session = $this->stripe->createCheckoutSession([
             'mode' => 'payment',
@@ -515,31 +553,21 @@ class CheckoutService
             'payment_intent_data' => ['metadata' => ['fiesta_checkout_group' => $group]],
             'expires_at' => $expiresAt->getTimestamp(),
             'success_url' => $frontend.'/purchases?checkout='.$group.'&session_id={CHECKOUT_SESSION_ID}',
-            'cancel_url' => $frontend.'/purchases?checkout='.$group.'&cancelled=1',
-        ], 'fiesta-'.$group.'-'.$pageNumber);
+            // Not paid: back to the bag, which still holds every line.
+            'cancel_url' => $frontend.'/bag?payment=cancelled',
+        ], 'fiesta-'.$group);
 
-        foreach ($orders as $order) {
-            FinancialTransaction::create([
-                'order_id' => $order->id,
-                'type' => FinancialTransaction::TYPE_CUSTOMER_PAYMENT,
-                'amount' => $order->total_amount,
-                'currency' => config('fiesta.currency'),
-                'status' => 'pending',
-                'payment_method' => 'stripe',
-                'stripe_session_id' => $session->id,
-            ]);
-        }
+        $attempt->forceFill(['stripe_session_id' => $session->id])->save();
 
         return $session;
     }
 
-    /** Closes older Stripe pages for these bookings; a page that was paid in the meantime is recorded instead. */
-    private function closeOpenPages(Collection $orders): void
+    /** Closes the customer's open Stripe pages; a page that was paid in the meantime is recorded instead. */
+    private function closeOpenPages(User $customer): void
     {
-        $sessionIds = FinancialTransaction::whereIn('order_id', $orders->pluck('id'))
-            ->where('type', FinancialTransaction::TYPE_CUSTOMER_PAYMENT)
-            ->where('status', 'pending')
-            ->distinct()
+        $sessionIds = CheckoutAttempt::where('customer_id', $customer->id)
+            ->where('status', CheckoutAttempt::STATUS_OPEN)
+            ->whereNotNull('stripe_session_id')
             ->pluck('stripe_session_id');
 
         foreach ($sessionIds as $id) {
@@ -548,48 +576,17 @@ class CheckoutService
             } catch (ApiErrorException) {
                 // The page could not be closed (for example it was just paid): check it instead.
                 $session = $this->stripe->retrieveCheckoutSession($id);
-                if ($this->recordPaid($session)) {
-                    throw ValidationException::withMessages(['payment' => __('This checkout has just been paid.')]);
+                if (! $this->recordPaid($session)) {
+                    $this->recordFailed($session, 'Replaced by a new payment page.');
                 }
-                $this->recordFailed($session, 'Replaced by a new payment page.');
             }
         }
     }
 
-    private function closeAfterStripeError(Collection $orders, Throwable $e): never
+    /** Free = not taken by bookings that are going ahead (an open payment page never counts). */
+    private function slotStillFree(Service $service, string $date, string $start): bool
     {
-        Order::whereIn('id', $orders->pluck('id'))->update(['status' => Order::STATUS_EXPIRED, 'expires_at' => now()]);
-
-        if ($e instanceof ValidationException) {
-            throw $e;
-        }
-
-        report($e);
-        throw ValidationException::withMessages(['payment' => __('We could not open the payment page. Your bag is unchanged; please try again.')]);
-    }
-
-    /** Free = not taken by PAID bookings (unpaid ones never count). */
-    private function slotStillFree(Order $order): bool
-    {
-        $item = $order->item;
-
-        return $this->availability->isSlotBookable(
-            $item->service,
-            CarbonImmutable::parse($item->event_date->toDateString(), config('fiesta.timezone')),
-            (string) $item->start_time
-        );
-    }
-
-    private function groupOrders(User $customer, string $group): Collection
-    {
-        $orders = Order::with('item.service')
-            ->where('customer_id', $customer->id)
-            ->where('checkout_group', $group)
-            ->get();
-
-        abort_if($orders->isEmpty(), 404);
-
-        return $orders;
+        return $this->availability->isSlotBookable($service, CarbonImmutable::parse($date, config('fiesta.timezone')), $start);
     }
 
     /** Stripe requires a Checkout page to stay open at least 30 minutes. */

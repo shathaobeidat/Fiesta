@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\Media\ImageStore;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,6 +26,12 @@ class Package extends Model
         'image_url', 'event_type_id', 'event_date', 'guest_count', 'budget', 'level', 'price',
         'available_dates', 'planner_details',
     ];
+
+    /** Stored image path → the address browsers load (older records may still hold a link). */
+    protected function imageUrl(): Attribute
+    {
+        return Attribute::get(fn (?string $value) => ImageStore::url($value));
+    }
 
     protected function casts(): array
     {

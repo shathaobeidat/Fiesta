@@ -11,13 +11,16 @@ import { Field } from '../components/ds/Field.jsx'
 import { Skeleton, StateBlock } from '../components/ds/Display.jsx'
 import { CardImage } from '../components/ds/Cards.jsx'
 import LocationField from '../components/checkout/LocationField.jsx'
+import EventDateField from '../components/checkout/EventDateField.jsx'
 import './Checkout.css'
 
 /*
  * Checkout (S4, approved 2026-12-04).
  * - ONE event (date, start time, optional end time, area) for every service line in the bag.
  * - The event location (2026-12-05, replaces the typed address): required for every line, packages included.
- *   The backend schedules each service at its latest free slot at or before the event start.
+ *   Each service is booked to start at the event time, which must be within Fiesta's working hours.
+ *   The date is picked on a calendar that greys out days any service in the bag can't take
+ *   (blocked dates, monthly blocks, notice, full days); the backend checks again.
  * - Packages keep their own date and are paid as they are.
  * - Prices, times and availability all come from the backend (POST /checkout/preview); the page computes nothing.
  * - Full payment in one go on Stripe's hosted page (no deposit). Bookings are confirmed only after Stripe confirms.
@@ -73,10 +76,13 @@ export default function Checkout() {
   const lines = useMemo(() => cart.data?.data ?? [], [cart.data])
   const hasServices = lines.some((l) => l.type === 'service')
   const ids = useMemo(() => lines.map((l) => l.id), [lines])
+  const serviceIds = useMemo(() => [...new Set(lines.filter((l) => l.type === 'service' && l.service).map((l) => l.service.id))], [lines])
+  const hours = areas.data?.data?.working_hours ?? { open: '10:00', close: '23:00' }
 
   const errors = {
     event_date: !event.event_date ? t('checkout.required') : event.event_date < today ? t('common.error') : null,
-    event_time: !event.event_time ? t('checkout.required') : null,
+    event_time: !event.event_time ? t('checkout.required')
+      : event.event_time < hours.open || event.event_time >= hours.close ? t('checkout.timeHint', { open: formatTime(hours.open, lang), close: formatTime(hours.close, lang) }) : null,
     event_end_time: event.event_end_time && event.event_time && event.event_end_time <= event.event_time ? t('checkout.endAfterStart') : null,
     delivery_area: !event.delivery_area ? t('checkout.required') : null,
   }
@@ -181,9 +187,10 @@ export default function Checkout() {
                 </div>
                 {hasServices && (
                 <div className="co-event">
-                  <Field label={t('checkout.date')} type="date" min={today} value={event.event_date} required
-                    onChange={(e) => set('event_date', e.target.value)} onBlur={() => setTouched((x) => ({ ...x, event_date: true }))} error={showErr('event_date')} />
-                  <Field label={t('checkout.time')} type="time" step={900} value={event.event_time} required
+                  <EventDateField label={t('checkout.date')} min={today} value={event.event_date} serviceIds={serviceIds}
+                    onChange={(v) => set('event_date', v)} onBlur={() => setTouched((x) => ({ ...x, event_date: true }))} error={showErr('event_date')} />
+                  <Field label={t('checkout.time')} type="time" step={900} value={event.event_time} required min={hours.open} max={hours.close}
+                    hint={t('checkout.timeHint', { open: formatTime(hours.open, lang), close: formatTime(hours.close, lang) })}
                     onChange={(e) => set('event_time', e.target.value)} onBlur={() => setTouched((x) => ({ ...x, event_time: true }))} error={showErr('event_time')} />
                   <Field label={t('checkout.endTime')} type="time" step={900} value={event.event_end_time ?? ''}
                     onChange={(e) => set('event_end_time', e.target.value)} onBlur={() => setTouched((x) => ({ ...x, event_end_time: true }))}
@@ -222,7 +229,7 @@ export default function Checkout() {
                         <h3>{item ? pick(item) : t('bag.unavailable')}</h3>
                         {!isPackage && (
                           <p className="co-line__meta">
-                            {l.guest_count ? t('bag.guests', { n: l.guest_count }) : l.quantity > 1 ? t('bag.qty', { n: l.quantity }) : null}
+                            {l.guest_count ? t('bag.guests', { n: l.guest_count }) : l.quote?.pricing_method === 'duration' ? t('bag.hours', { n: l.quantity }) : l.quantity > 1 ? t('bag.qty', { n: l.quantity }) : null}
                             {extras.length > 0 && <span>{extras.join(' · ')}</span>}
                           </p>
                         )}

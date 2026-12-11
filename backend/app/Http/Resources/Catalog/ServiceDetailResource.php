@@ -34,8 +34,7 @@ class ServiceDetailResource extends ServiceCardResource
         return array_merge(parent::toArray($request), [
             'description' => $this->description,
             'description_ar' => $this->description_ar,
-            'images' => $this->images ?? [],
-            'duration_minutes' => $this->duration_minutes,
+            'images' => $this->images, // photo addresses, primary first
             'options' => collect($this->options ?? [])->map(fn ($o) => [
                 'key' => $o['key'],
                 'name' => $o['name'],

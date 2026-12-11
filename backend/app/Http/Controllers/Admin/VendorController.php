@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Notifications\ProviderApplicationDecision;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\VendorResource;
 use App\Models\FinancialTransaction;
@@ -81,7 +82,7 @@ class VendorController extends Controller
             'summary' => [
                 'active_services' => $vendor->services()->where('is_active', true)->count(),
                 'suborders' => $vendor->vendorOrders()->count(),
-                'completed_suborders' => $vendor->vendorOrders()->where('status', 'completed')->count(),
+                'completed_suborders' => $vendor->vendorOrders()->where('status', \App\Models\Order::STATUS_DELIVERED)->count(),
                 'earnings_total' => number_format((float) (clone $earnings)->where('type', 'vendor_earning')->sum('amount'), 2, '.', ''),
                 'payouts_paid' => number_format((float) (clone $earnings)->where('type', 'vendor_payout')->where('status', 'paid')->sum('amount'), 2, '.', ''),
             ],
@@ -111,6 +112,13 @@ class VendorController extends Controller
 
         $vendor->vendor_approval_status = $validated['approval_status'];
         $vendor->save();
+
+        // Tell the applicant (they cannot sign in until approved). A mail failure never undoes the decision.
+        try {
+            $vendor->notify(new ProviderApplicationDecision($vendor->vendor_approval_status === 'approved'));
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return response()->json([
             'message' => $vendor->vendor_approval_status === 'approved'

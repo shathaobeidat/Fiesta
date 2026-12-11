@@ -26,7 +26,7 @@ const EMPTY_FILTERS = {
   delivery_area: null, event_address: null, categories: [], requirements: [], theme: null,
 }
 
-/* Requirements that shape the packages (the address only matters for the bag). */
+/* Requirements that shape the packages (an address, if mentioned, never changes them). */
 const signature = (f) => JSON.stringify({ ...f, event_address: null })
 
 function readDraft() {
@@ -53,7 +53,6 @@ export default function Planner() {
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [results, setResults] = useState(null)
   const [generation, setGeneration] = useState(0)
-  const [address, setAddress] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
@@ -72,11 +71,6 @@ export default function Planner() {
     const draft = readDraft()
     if (draft) setText(draft)
   }, [ready, user])
-
-  // The address typed in the requirements also fills the bag step (it does not change the packages).
-  useEffect(() => {
-    if (filters.event_address) setAddress(filters.event_address)
-  }, [filters.event_address])
 
   // Each stage starts at the top of the page.
   useEffect(() => {
@@ -183,7 +177,6 @@ export default function Planner() {
       const { data } = await api.post('/planner/generate', { filters, lang })
       setResults({ ...data.data, filters })
       setGeneration((g) => g + 1) // a new set of boxes: previous customisations are replaced
-      setAddress((a) => a || filters.event_address || '')
       setStage('results')
     } catch (e) {
       const { message, fields } = readError(e, t('planner.error'))
@@ -199,7 +192,6 @@ export default function Planner() {
     setResults(null)
     setFilters(EMPTY_FILTERS)
     setText('')
-    setAddress('')
   }
 
   // Spec 9.20: new packages only after the request or the requirements changed.
@@ -236,8 +228,6 @@ export default function Planner() {
           key={generation}
           results={results}
           prompt={prompt}
-          address={address}
-          setAddress={setAddress}
           onEditRequirements={() => setStage('review')}
           onStartOver={startOver}
         />

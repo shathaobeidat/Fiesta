@@ -66,12 +66,12 @@
   background: var(--beige); color: var(--ink);
 }
 .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.6; }
-.badge--confirmed, .badge--paid { background: #e8f0e6; color: var(--sage-deep); }
-.badge--preparing, .badge--ready, .badge--in_progress { background: #f1e8f8; color: var(--lavender-deep); }
-.badge--completed { background: var(--sage); color: #3f5a3a; }
-.badge--pending_payment, .badge--pending { background: #fbf1d8; color: var(--butter-deep); }
-.badge--expired, .badge--failed { background: #f3ebe6; color: var(--ink-faint); }
-.badge--refunded { background: #fbeceb; color: var(--danger); }
+.badge--active { background: #fbf1d8; color: var(--butter-deep); }
+.badge--paid { background: #e8f0e6; color: var(--sage-deep); }
+.badge--prepare, .badge--ready { background: #f1e8f8; color: var(--lavender-deep); }
+.badge--delivered { background: var(--sage); color: #3f5a3a; }
+.badge--unavailable { background: #f3ebe6; color: var(--ink-faint); }
+.badge--cancelled, .badge--cancelled_refunded, .badge--refunded { background: #fbeceb; color: var(--danger); }
 
 /* ---------- Skeleton / loading ---------- */
 .skeleton { background: linear-gradient(90deg, var(--beige) 0%, #fbf4ea 50%, var(--beige) 100%); background-size: 200% 100%; animation: shimmer 1.4s infinite linear; border-radius: var(--radius); }

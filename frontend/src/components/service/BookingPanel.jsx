@@ -85,7 +85,7 @@ export default function BookingPanel({ service }) {
   }
 
   const q = quote.data
-  const unit = lang === 'ar' || !service.pricing_unit ? t(`common.per.${service.pricing_method}`) : service.pricing_unit
+  const unit = t(`common.per.${service.pricing_method}`)
 
   return (
     <div className="sd-panel">
@@ -168,7 +168,7 @@ export default function BookingPanel({ service }) {
               <div><dt>{field ? t('detail.basePrice', { q: q.units, price: formatMoney(q.unit_price, lang) }) : pick(service, 'name')}</dt><dd>{formatMoney(q.base_amount, lang)}</dd></div>
               {Number(q.choices_amount) > 0 && <div><dt>{t('detail.choicesExtra')}</dt><dd>{formatMoney(q.choices_amount, lang)}</dd></div>}
               {Number(q.options_amount) > 0 && <div><dt>{t('detail.addonsExtra')}</dt><dd>{formatMoney(q.options_amount, lang)}</dd></div>}
-              <div className="sd-total__sum"><dt>{t('detail.total')}</dt><dd>{formatMoney(q.subtotal, lang)}</dd></div>
+              <div className="sd-total__sum"><dt>{t('detail.total')}</dt><dd>{formatMoney(q.total, lang)}</dd></div>
             </>
           )}
         </dl>

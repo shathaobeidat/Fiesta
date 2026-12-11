@@ -93,7 +93,7 @@ class AdminAccessTest extends TestCase
         // One checkout = two bookings (one per provider) sharing a checkout_group.
         $orders = [];
         foreach ([[$vendorA, 100], [$vendorB, 200]] as $i => [$vendor, $amount]) {
-            $orders[] = $this->booking($customer, $vendor, $amount, 'group-1', 'T-1-'.$i, 'preparing');
+            $orders[] = $this->booking($customer, $vendor, $amount, 'group-1', 'T-1-'.$i, 'prepare');
         }
 
         $this->actingAs($admin)->getJson('/api/admin/dashboard?range=7d')
@@ -108,7 +108,7 @@ class AdminAccessTest extends TestCase
         $this->actingAs($admin)->getJson('/api/admin/me')->assertOk()->assertJsonPath('meta.orders_needing_follow_up', 2);
 
         // The orders list and the order drawer work with bookings.
-        $this->actingAs($admin)->getJson('/api/admin/orders?fulfillment_status=preparing')->assertOk()->assertJsonCount(2, 'data');
+        $this->actingAs($admin)->getJson('/api/admin/orders?fulfillment_status=prepare')->assertOk()->assertJsonCount(2, 'data');
         $this->actingAs($admin)->getJson("/api/admin/orders/{$orders[0]->id}")
             ->assertOk()
             ->assertJsonPath('data.suborders.0.reference', 'T-1-0')
@@ -148,15 +148,15 @@ class AdminAccessTest extends TestCase
         $vendor = $this->user('vendor');
         $category = new Category(['name' => 'Catering']);
         $category->save();
-        $service = Service::create(['vendor_id' => $vendor->id, 'category_id' => $category->id, 'name' => 'Buffet', 'price' => 10, 'pricing_unit' => 'per guest']);
+        $service = Service::create(['vendor_id' => $vendor->id, 'category_id' => $category->id, 'name' => 'Buffet', 'price' => 10]);
 
-        $order = $this->booking($customer, $vendor, 10, 'group-r', 'R-1', 'preparing');
+        $order = $this->booking($customer, $vendor, 10, 'group-r', 'R-1', 'prepare');
         $item = OrderItem::create(['order_id' => $order->id, 'service_id' => $service->id, 'service_name_snapshot' => 'Buffet', 'quantity' => 1, 'event_date' => now()->addWeek(), 'start_time' => '16:00:00', 'unit_price_snapshot' => 10, 'total_price_snapshot' => 10]);
 
         // Not completed yet -> refused.
         $this->assertReviewRefused(['order_item_id' => $item->id, 'customer_id' => $customer->id, 'service_id' => $service->id, 'rating' => 5]);
 
-        $order->forceFill(['status' => Order::STATUS_COMPLETED, 'completed_at' => now()])->save();
+        $order->forceFill(['status' => Order::STATUS_DELIVERED, 'delivered_at' => now()])->save();
 
         // Another customer -> refused.
         $this->assertReviewRefused(['order_item_id' => $item->id, 'customer_id' => $other->id, 'service_id' => $service->id, 'rating' => 5]);

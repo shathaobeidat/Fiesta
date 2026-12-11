@@ -57,7 +57,6 @@ export default function PackageDetails() {
                 <a href="#pk-included" className="fx-btn fx-btn--primary fx-btn--lg pk-price__cta">{t('packages.exploreIncluded')}</a>
                 <FavoriteToggle type="package" id={p.id} name={name} />
               </div>
-              <p className="pk-price__note">{t('packages.soon')}</p>
             </div>
           </div>
         </div>

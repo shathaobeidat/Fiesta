@@ -6,7 +6,6 @@
     "Your password has been changed. You can log in now.": "تم تغيير كلمة المرور. يمكنك تسجيل الدخول الآن.",
     "A package cannot be changed in the bag. Remove it and add it again with new details.": "لا يمكن تعديل الباقة في الحقيبة. احذفها وأضفها من جديد بالتفاصيل الجديدة.",
     "This value is missing or not supported. Please check it.": "هذه القيمة ناقصة أو غير مدعومة. يرجى التحقق منها.",
-    "You can review a service after your booking is completed.": "يمكنك تقييم الخدمة بعد اكتمال حجزك.",
     "You have already reviewed this booking.": "لقد قيّمت هذا الحجز من قبل.",
     "A review can only be left by the customer who booked this service, after it has been completed.": "لا يمكن تقييم الخدمة إلا من العميل الذي حجزها، وبعد اكتمالها.",
     "Please give the customer a reason for the cancellation.": "يرجى كتابة سبب الإلغاء للعميل.",
@@ -52,5 +51,15 @@
     "Unknown option(s): :keys.": "إضافة غير معروفة: :keys.",
     "quantity": "الكمية",
     "number of hours": "عدد الساعات",
-    "number of guests": "عدد الضيوف"
+    "number of guests": "عدد الضيوف",
+    "Thank you! Your application was sent to Fiesta. We will email you once it is reviewed.": "شكراً لك! أُرسل طلبك إلى فييستا، وسنراسلك بالبريد فور مراجعته.",
+    "Your provider application is waiting for Fiesta's approval. We will email you once it is reviewed.": "طلبك كمزوّد بانتظار موافقة فييستا. سنراسلك بالبريد فور مراجعته.",
+    "Your provider application was not approved. Please contact Fiesta for details.": "لم تتم الموافقة على طلبك كمزوّد. تواصل مع فييستا لمعرفة التفاصيل.",
+    "You can review a service once your booking is delivered or cancelled.": "يمكنك تقييم الخدمة بعد تسليم حجزك أو إلغائه.",
+    "A review can only be left by the customer who booked this service, once it is delivered or cancelled.": "يمكن للعميل الذي حجز هذه الخدمة فقط أن يقيّمها، بعد تسليمها أو إلغائها.",
+    "Day :day is already blocked every month.": "اليوم :day محجوب مسبقاً كل شهر.",
+    "This date is already blocked by a monthly rule (day :day).": "هذا التاريخ محجوب مسبقاً بحجب شهري (اليوم :day).",
+    "Bookings on Fiesta start between :open and :close. Please choose a time in that range.": "تبدأ الحجوزات على فييستا بين :open و:close. يرجى اختيار وقت ضمن هذه الفترة.",
+    "This date is already blocked.": "هذا التاريخ محجوب مسبقاً.",
+    ":service can be booked for up to :n hours at this time.": "يمكن حجز :service لمدة :n ساعات كحد أقصى في هذا الوقت."
 }

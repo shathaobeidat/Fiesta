@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\BlockedDate;
 use App\Models\CartItem;
 use App\Models\Category;
 use App\Models\EventType;
@@ -218,8 +219,8 @@ class PlannerTest extends TestCase
         $this->assertNotContains(999999, $medium);
         $this->assertCount(2, $medium);
 
-        // Times come from the providers' slots at or before 18:00.
-        $this->assertSame('16:00', $packages[0]['services'][0]['start_time']);
+        // Each service starts at the event time (18:00).
+        $this->assertSame('18:00', $packages[0]['services'][0]['start_time']);
 
         // The AI saw only available candidates, with real prices.
         $candidates = $this->ai->calls[0][2];
@@ -241,7 +242,10 @@ class PlannerTest extends TestCase
         $this->assertNotContains($notForBirthday->id, $offered);
         $this->assertEqualsCanonicalizing([$this->sweets[0]->id, $this->sweets[1]->id, $this->sweets[2]->id], $offered);
 
-        // Monday: nobody works → clear message, nothing generated.
+        // Every provider blocks Monday the 11th (one of them every month) → clear message, nothing generated.
+        foreach (User::where('role', 'vendor')->pluck('id')->values() as $i => $vendorId) {
+            BlockedDate::create(['vendor_id' => $vendorId, 'blocked_date' => '2027-01-11', 'repeat_monthly' => $i === 0]);
+        }
         $this->asCustomer()->postJson('/api/planner/generate', ['filters' => $this->filters(['event_date' => '2027-01-11'])])
             ->assertUnprocessable()->assertJsonValidationErrors('categories');
     }
@@ -313,11 +317,8 @@ class PlannerTest extends TestCase
             'prompt' => 'Pastel birthday for 25',
         ];
 
-        // The address is required to add to the bag.
-        $this->asCustomer()->postJson('/api/planner/cart', array_replace_recursive($payload, ['filters' => ['event_address' => '']]))
-            ->assertUnprocessable()->assertJsonValidationErrors('event_address');
-
-        $this->asCustomer()->postJson('/api/planner/cart', $payload)->assertCreated()->assertJsonPath('data.cart_count', 1);
+        // No address is needed here: the event location is pinned at Checkout.
+        $this->asCustomer()->postJson('/api/planner/cart', array_replace_recursive($payload, ['filters' => ['event_address' => null]]))->assertCreated()->assertJsonPath('data.cart_count', 1);
 
         $package = Package::where('type', 'ai')->sole();
         $this->assertSame($this->customer->id, $package->customer_id);
@@ -342,6 +343,7 @@ class PlannerTest extends TestCase
 
         // Checkout: one booking per service, no discount, normal commission.
         $group = $this->asCustomer()->postJson('/api/checkout', ['location' => ['lat' => 31.95, 'lng' => 35.91]])->assertCreated()->json('data.checkout_group');
+        $this->payLatestSession();
         $orders = Order::with('item')->where('checkout_group', $group)->get();
         $this->assertCount(2, $orders);
         $this->assertSame([$package->id, $package->id], $orders->pluck('item.package_id')->all());

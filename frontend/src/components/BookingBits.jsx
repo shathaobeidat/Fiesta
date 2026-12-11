@@ -1,6 +1,4 @@
-import { useState } from 'react'
 import { useI18n } from '../i18n/I18nContext.jsx'
-import { api, readError } from '../lib/api.js'
 import { formatDate } from '../lib/format.js'
 
 export function StatusBadge({ status }) {
@@ -29,28 +27,5 @@ export function Timeline({ steps }) {
         </li>
       ))}
     </ol>
-  )
-}
-
-/** Opens a new Stripe page for an unpaid booking (nothing is reserved until it is paid). */
-export function PayNowButton({ group, className = 'btn btn--primary' }) {
-  const { t } = useI18n()
-  const [state, setState] = useState({ busy: false, error: null })
-  const pay = async (e) => {
-    e.preventDefault()
-    e.stopPropagation()
-    setState({ busy: true, error: null })
-    try {
-      const { data } = await api.post(`/checkout/${group}/pay`)
-      window.location.assign(data.data.payment_url)
-    } catch (error) {
-      setState({ busy: false, error: readError(error).message })
-    }
-  }
-  return (
-    <div className="pay-now">
-      <button type="button" className={className} onClick={pay} disabled={state.busy}>{state.busy ? <span className="spinner" /> : t('purchases.payNow')}</button>
-      {state.error && <p className="field-error">{state.error}</p>}
-    </div>
   )
 }

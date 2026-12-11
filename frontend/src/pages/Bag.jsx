@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useI18n } from '../i18n/I18nContext.jsx'
 import { useSession } from '../context/SessionContext.jsx'
 import { api } from '../lib/api.js'
@@ -56,7 +56,7 @@ function PackageLine({ line, onRemove }) {
         )}
       </div>
       <div className="bag-line__side">
-        {line.total ? <strong><Money amount={line.total} /></strong> : <span className="badge badge--expired">{t('bag.unavailable')}</span>}
+        {line.total ? <strong><Money amount={line.total} /></strong> : <span className="badge badge--unavailable">{t('bag.unavailable')}</span>}
         <button type="button" className="bag-line__remove" onClick={() => onRemove(line.id)}><TrashIcon /> {t('common.remove')}</button>
       </div>
     </li>
@@ -64,6 +64,8 @@ function PackageLine({ line, onRemove }) {
 }
 
 export default function Bag() {
+  const [searchParams] = useSearchParams()
+  const paymentCancelled = searchParams.get('payment') === 'cancelled'
   const { t, pick, lang } = useI18n()
   const { setCartCount } = useSession()
   const [state, setState] = useState({ loading: true, error: null, data: null })
@@ -99,6 +101,8 @@ export default function Bag() {
     <>
       <PageHero title={t('bag.title')} />
       <section className="container bag">
+        {/* Back from Stripe without paying: nothing was booked and every line is still here. */}
+        {paymentCancelled && <div className="banner banner--info" role="status"><p>{t('bag.paymentCancelled')}</p></div>}
         {lines.length === 0 ? (
           <EmptyState title={t('bag.empty')} text={t('bag.emptyText')} action={<Link to="/services" className="fx-btn fx-btn--primary">{t('home.heroCta')}</Link>} />
         ) : (
@@ -119,14 +123,14 @@ export default function Bag() {
                       ) : (
                         <span><CalendarIcon /> {t('bag.timeLater')}</span>
                       )}
-                      {l.guest_count ? <span>{t('bag.guests', { n: l.guest_count })}</span> : l.quantity > 1 ? <span>{t('bag.qty', { n: l.quantity })}</span> : null}
+                      {l.guest_count ? <span>{t('bag.guests', { n: l.guest_count })}</span> : l.quote?.pricing_method === 'duration' ? <span>{t('bag.hours', { n: l.quantity })}</span> : l.quantity > 1 ? <span>{t('bag.qty', { n: l.quantity })}</span> : null}
                     </p>
                     {l.quote?.choices?.length > 0 && <p className="faint small">{l.quote.choices.map((c) => pick(c)).join(' · ')}</p>}
                     {l.quote?.options?.length > 0 && <p className="faint small">+ {l.quote.options.map((o) => pick(o)).join(', ')}</p>}
                     {!l.available && <p className="field-error">{l.problem}</p>}
                   </div>
                   <div className="bag-line__side">
-                    {l.quote ? <strong><Money amount={l.quote.total} /></strong> : <span className="badge badge--expired">{t('bag.unavailable')}</span>}
+                    {l.quote ? <strong><Money amount={l.quote.total} /></strong> : <span className="badge badge--unavailable">{t('bag.unavailable')}</span>}
                     <button type="button" className="bag-line__remove" onClick={() => remove(l.id)} aria-label={`${t('common.remove')}: ${pick(l.service)}`}><TrashIcon /> {t('common.remove')}</button>
                   </div>
                 </li>

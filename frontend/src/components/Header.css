@@ -86,3 +86,5 @@
   .fx-header__account > svg:last-child { display: none; } /* the small arrow; the button still opens the menu */
   .fx-header__avatar { width: 30px; height: 30px; }
 }
+.fx-header__avatar { overflow: hidden; }
+.fx-header__avatar img { width: 100%; height: 100%; object-fit: cover; }

@@ -5,3 +5,5 @@
 .profile .input:disabled { background: #FBF8F5; color: var(--ink-soft); }
 .small { font-size: var(--fx-fs-small); }
 @media (max-width: 860px) { .profile { grid-template-columns: 1fr; } .profile-card { padding: var(--s5); } }
+.profile-avatar__initials { font-size: 28px; font-weight: 800; color: var(--fx-ink); }
+.profile-card .fx-image-field__preview { background: var(--fx-blush); }

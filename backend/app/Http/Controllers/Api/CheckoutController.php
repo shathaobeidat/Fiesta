@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Customer\BookingResource;
+use App\Models\CheckoutAttempt;
 use App\Models\Order;
 use App\Services\Booking\CheckoutService;
 use Carbon\CarbonImmutable;
@@ -14,7 +15,10 @@ class CheckoutController extends Controller
 {
     public function __construct(private readonly CheckoutService $checkout) {}
 
-    /** POST /api/checkout — bag → bookings → Stripe page URL. Optional cart_item_ids to pay for some lines only. */
+    /**
+     * POST /api/checkout — opens a Stripe page for the bag (optional cart_item_ids to pay for some lines).
+     * No booking is created and the bag is unchanged until the payment succeeds.
+     */
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -29,7 +33,11 @@ class CheckoutController extends Controller
             'data' => [
                 'checkout_group' => $result['checkout_group'],
                 'payment_url' => $result['url'],
-                'bookings' => BookingResource::collection($result['bookings']),
+                // What will be booked once paid (prices and times), for the confirmation screen.
+                'lines' => array_map(fn ($b) => [
+                    'reference' => $b['reference'], 'service' => $b['service_name'], 'event_date' => $b['event_date'],
+                    'start_time' => $b['start_time'], 'end_time' => $b['end_time'], 'total' => $b['total'],
+                ], $result['bookings']),
             ],
         ], 201);
     }
@@ -37,7 +45,7 @@ class CheckoutController extends Controller
     /**
      * GET /api/checkout/{group}?session_id=cs_test_...
      * Called by the React app when Stripe sends the customer back: checks Stripe directly
-     * (so it works even before the webhook arrives) and returns the bookings.
+     * (so it works even before the webhook arrives) and returns the bookings once paid.
      */
     public function show(Request $request, string $group): JsonResponse
     {
@@ -45,7 +53,10 @@ class CheckoutController extends Controller
 
         $this->checkout->reconcile($request->user(), $group, $data['session_id'] ?? null);
 
-        $orders = Order::with(['item.service', 'vendor', 'paymentAttempts'])
+        $attempt = CheckoutAttempt::where('customer_id', $request->user()->id)->where('checkout_group', $group)->first();
+        abort_unless($attempt, 404);
+
+        $orders = Order::with(['item.service', 'vendor', 'payments'])
             ->where('customer_id', $request->user()->id)
             ->where('checkout_group', $group)
             ->get();
@@ -53,7 +64,7 @@ class CheckoutController extends Controller
         return response()->json([
             'data' => [
                 'checkout_group' => $group,
-                'paid' => $orders->every(fn ($o) => $o->payment_status === 'paid'),
+                'paid' => $attempt->status === CheckoutAttempt::STATUS_PAID,
                 'bookings' => BookingResource::collection($orders),
             ],
         ]);
@@ -108,11 +119,5 @@ class CheckoutController extends Controller
         ]);
 
         return ['lat' => round((float) $data['location']['lat'], 7), 'lng' => round((float) $data['location']['lng'], 7)];
-    }
-
-    /** POST /api/checkout/{group}/pay — a new Stripe page for bookings still waiting for payment. */
-    public function payAgain(Request $request, string $group): JsonResponse
-    {
-        return response()->json(['data' => ['payment_url' => $this->checkout->payAgain($request->user(), $group)]]);
     }
 }

@@ -2,6 +2,8 @@
 
 .fx-home__section { padding-block: var(--fx-section-gap); background: var(--fx-bg); font-family: var(--fx-font-body); color: var(--fx-ink); }
 .fx-home__section--warm { background: var(--fx-cream); }
+/* Two white sections in a row share one gap instead of stacking both paddings (2026-12-08). */
+.fx-home__section:not(.fx-home__section--warm) + .fx-home__section:not(.fx-home__section--warm) { padding-top: 0; }
 
 /* Gentle fade-up the first time a section enters the screen. */
 .fx-reveal { opacity: 0; transform: translateY(24px); transition: opacity var(--fx-slow) var(--fx-ease), transform 700ms var(--fx-ease); }

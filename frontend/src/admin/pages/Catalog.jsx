@@ -177,7 +177,7 @@ export function Services() {
               </td>
               <td className="hide-sm">{s.vendor?.name || '—'}</td>
               <td className="hide-sm">{s.category?.name || '—'}{s.category && !s.category.is_active && <div className="cell-sub">Category inactive</div>}</td>
-              <td className="num"><Money value={s.price} /><div className="cell-sub">{s.pricing_unit || fmt.label(s.pricing_method)}</div></td>
+              <td className="num"><Money value={s.price} /><div className="cell-sub">{fmt.label(s.pricing_method)}</div></td>
               <td className="num hide-sm">{fmt.integer(s.bookings_count)}</td>
               <td className="hide-sm">{s.rating ? <><Stars rating={Math.round(s.rating)} /><div className="cell-sub">{s.rating} · {s.reviews_count} review{s.reviews_count === 1 ? '' : 's'}</div></> : <span className="muted">No reviews</span>}</td>
               <td>{chips.bookable(s)}</td>
@@ -211,7 +211,7 @@ export function Services() {
               {open.name_ar && <><dt>Arabic name</dt><dd dir="rtl">{open.name_ar}</dd></>}
               <dt>Vendor</dt><dd>{open.vendor?.name || '—'}</dd>
               <dt>Category</dt><dd>{open.category?.name || '—'}{open.category && !open.category.is_active && <span className="muted"> · inactive</span>}</dd>
-              <dt>Pricing</dt><dd>{open.pricing_unit || fmt.label(open.pricing_method)}</dd>
+              <dt>Pricing</dt><dd>{fmt.label(open.pricing_method)}</dd>
               <dt>Service</dt><dd>{open.is_active ? 'Active' : 'Inactive'}</dd>
               <dt>Added</dt><dd>{fmt.date(open.created_at)}</dd>
             </dl>

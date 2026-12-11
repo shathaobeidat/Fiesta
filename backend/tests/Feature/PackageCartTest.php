@@ -37,26 +37,18 @@ class PackageCartTest extends TestCase
         $this->assertSame(48000, app(PricingService::class)->commissionFils(400000, 0, 0, 12));
     }
 
-    public function test_preview_picks_the_latest_free_slot_at_or_before_the_event_time(): void
+    public function test_every_service_of_the_package_starts_at_the_event_time(): void
     {
-        $cake = $this->makeService(name: 'Cake', price: 50, slots: [
-            ['day' => 'sat', 'start' => '10:00', 'end' => '12:00', 'capacity' => 2],
-            ['day' => 'sat', 'start' => '16:00', 'end' => '17:00', 'capacity' => 2],
-            ['day' => 'sat', 'start' => '19:00', 'end' => '20:00', 'capacity' => 2], // after 18:00: not used
-        ]);
-        $balloons = $this->makeService(name: 'Balloons', price: 20, slots: [
-            ['day' => 'sat', 'start' => '09:00', 'end' => '11:00', 'capacity' => 2],
-        ]);
+        $cake = $this->makeService(name: 'Cake', price: 50);
+        $balloons = $this->makeService(name: 'Balloons', price: 20);
         $photographerVendor = $this->makeUser('vendor', ['delivery_zones' => [['area' => 'Abdoun', 'area_ar' => 'عبدون', 'fee' => 5]]]);
-        $photos = $this->makeService($photographerVendor, 'Photos', 100, [
-            ['day' => 'sat', 'start' => '18:00', 'end' => '21:00', 'capacity' => 1],
-        ]);
+        $photos = $this->makeService($photographerVendor, 'Photos', 100, 1);
         $package = $this->makePackage([[$cake, 2, 45, 50], [$balloons, 1, 18, 50], [$photos, 1, 90, 50]]);
 
         $response = $this->postJson("/api/packages/{$package->id}/schedule", $this->packageChoices())->assertOk();
 
-        $response->assertJsonPath('data.services.0.start_time', '16:00')
-            ->assertJsonPath('data.services.1.start_time', '09:00')
+        $response->assertJsonPath('data.services.0.start_time', '18:00')
+            ->assertJsonPath('data.services.1.start_time', '18:00')
             ->assertJsonPath('data.services.2.start_time', '18:00')
             // Delivery: once per provider (cake carries Maison Lulu's 3 JOD, balloons nothing, photos 5 JOD).
             ->assertJsonPath('data.services.0.delivery_fee', '3.000')
@@ -70,18 +62,24 @@ class PackageCartTest extends TestCase
             ->assertJsonPath('data.totals.total', '206.000');
     }
 
-    public function test_a_service_without_a_slot_before_the_event_time_blocks_the_package(): void
+    public function test_an_event_time_outside_working_hours_or_a_blocked_day_blocks_the_package(): void
     {
-        $cake = $this->makeService(name: 'Cake'); // opens at 16:00
+        $cake = $this->makeService(name: 'Cake');
         $package = $this->makePackage([[$cake, 1, 45, 50]]);
 
-        $this->postJson("/api/packages/{$package->id}/schedule", $this->packageChoices(['event_time' => '15:00']))
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('event_time')
-            ->assertSee('Cake');
+        // Working hours are 10:00–23:00: 09:00 and 23:00 are outside, 10:00 is fine.
+        foreach (['09:00', '23:00'] as $time) {
+            $this->postJson("/api/packages/{$package->id}/schedule", $this->packageChoices(['event_time' => $time]))
+                ->assertUnprocessable()->assertJsonValidationErrors('event_time');
+        }
+        $this->postJson("/api/packages/{$package->id}/schedule", $this->packageChoices(['event_time' => '10:00']))->assertOk();
 
+        // The provider blocks the 9th of every month: the package can't be booked on 2027-01-09.
+        \App\Models\BlockedDate::create(['vendor_id' => $this->vendor->id, 'blocked_date' => '2027-01-09', 'repeat_monthly' => true]);
+        $this->postJson("/api/packages/{$package->id}/schedule", $this->packageChoices())
+            ->assertUnprocessable()->assertJsonValidationErrors('event_time')->assertSee('Cake');
         $this->actingAs($this->makeUser('customer'))
-            ->postJson('/api/cart/packages', $this->packageChoices(['package_id' => $package->id, 'event_time' => '15:00']))
+            ->postJson('/api/cart/packages', $this->packageChoices(['package_id' => $package->id]))
             ->assertUnprocessable();
     }
 

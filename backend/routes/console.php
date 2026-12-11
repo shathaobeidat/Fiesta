@@ -13,13 +13,13 @@ Artisan::command('inspire', function () {
 | Booking automation. Locally run: php artisan schedule:work
 */
 
-Artisan::command('fiesta:expire-unpaid', function (BookingLifecycle $lifecycle) {
-    $this->info($lifecycle->expireUnpaid().' unpaid booking(s) expired.');
-})->purpose('Mark unpaid bookings whose payment page closed as expired');
+Artisan::command('fiesta:expire-checkouts', function (BookingLifecycle $lifecycle) {
+    $this->info($lifecycle->expireAbandonedCheckouts().' payment page(s) closed.');
+})->purpose('Close payment pages left open past their expiry (the bag keeps its lines)');
 
-Artisan::command('fiesta:complete-finished', function (BookingLifecycle $lifecycle) {
-    $this->info($lifecycle->completeFinished().' booking(s) completed.');
-})->purpose('Mark bookings as completed once their service time has ended');
+Artisan::command('fiesta:deliver-finished', function (BookingLifecycle $lifecycle) {
+    $this->info($lifecycle->deliverFinished().' booking(s) marked as delivered.');
+})->purpose('Mark bookings as delivered once their service time has ended (if the provider has not)');
 
-Schedule::command('fiesta:expire-unpaid')->everyMinute()->withoutOverlapping();
-Schedule::command('fiesta:complete-finished')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('fiesta:expire-checkouts')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('fiesta:deliver-finished')->everyFiveMinutes()->withoutOverlapping();

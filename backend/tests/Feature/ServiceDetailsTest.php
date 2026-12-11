@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\BlockedDate;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\Service;
@@ -14,7 +15,7 @@ use Tests\TestCase;
 /**
  * Services pages (approved 2026-12-04): category specifications, customer choices,
  * adding to the bag without a date (merging identical lines), one event at Checkout, reviews.
- * "Today" = Saturday 2027-01-02; the trait's services are open Sat/Sun 16:00–20:00.
+ * "Today" = Saturday 2027-01-02; the trait's services are open every day within working hours.
  */
 class ServiceDetailsTest extends TestCase
 {
@@ -34,7 +35,6 @@ class ServiceDetailsTest extends TestCase
         $this->cake = $this->makeService(name: 'Cake', price: 18);
         $this->cake->forceFill([
             'pricing_method' => 'per_item',
-            'pricing_unit' => 'per kg',
             'specifications' => [
                 'flavors' => ['en' => 'Vanilla, chocolate', 'ar' => 'فانيلا، شوكولاتة'],
                 'edited_photos' => ['en' => 'Must not show on a cake', 'ar' => 'x'], // not a sweets field
@@ -129,15 +129,16 @@ class ServiceDetailsTest extends TestCase
         // Without event details the services cannot be booked.
         $this->actingAs($this->customer)->postJson('/api/checkout', ['location' => ['lat' => 31.95, 'lng' => 35.91]])->assertUnprocessable()->assertJsonValidationErrors('event');
 
-        // Preview: each service at its provider's latest slot at or before 18:00, with the area's delivery fee.
+        // Preview: each service starts at the event time (18:00), with the area's delivery fee.
         $preview = $this->actingAs($this->customer)->postJson('/api/checkout/preview', ['event' => $this->event()])->assertOk()->json('data');
         $this->assertTrue($preview['payable']);
-        $this->assertSame(['16:00', '16:00'], array_column($preview['lines'], 'start_time'));
+        $this->assertSame(['18:00', '18:00'], array_column($preview['lines'], 'start_time'));
         $this->assertSame('57.000', $preview['lines'][0]['total']); // 3 × 18 + delivery 3
         $this->assertSame('80.000', $preview['total']);          // 57 + (20 + 3)
 
-        // A day the providers don't work: shown, with a reason, not payable.
-        $closed = $this->actingAs($this->customer)->postJson('/api/checkout/preview', ['event' => $this->event(['event_date' => '2027-01-11'])])->json('data');
+        // A day the provider blocked: shown, with a reason, not payable.
+        BlockedDate::create(['vendor_id' => $this->vendor->id, 'blocked_date' => '2027-01-11']);
+        $closed =$this->actingAs($this->customer)->postJson('/api/checkout/preview', ['event' => $this->event(['event_date' => '2027-01-11'])])->json('data');
         $this->assertFalse($closed['payable']);
         $this->assertNotEmpty($closed['lines'][0]['problem']);
 
@@ -151,12 +152,14 @@ class ServiceDetailsTest extends TestCase
 
         // Pay: bookings carry the event's date, end time, location, address and the customer's choices.
         $group = $this->actingAs($this->customer)->postJson('/api/checkout', ['event' => $this->event(['event_end_time' => '21:30']), 'location' => ['lat' => 31.9539, 'lng' => 35.9106]])->assertCreated()->json('data.checkout_group');
+        $this->assertSame(2, $this->customer->cartItems()->count()); // still in the bag until paid
+        $this->payLatestSession();
         $cakeOrder = Order::with('item')->where('checkout_group', $group)->get()->first(fn ($o) => $o->item->service_id === $this->cake->id);
         $this->assertSame('21:30:00', $cakeOrder->event_end_time);
         $this->assertEquals(31.9539, (float) $cakeOrder->location_lat);
         $this->assertEquals(35.9106, (float) $cakeOrder->location_lng);
         $this->assertSame('2027-01-09', $cakeOrder->item->event_date->toDateString());
-        $this->assertSame('16:00:00', $cakeOrder->item->start_time);
+        $this->assertSame('18:00:00', $cakeOrder->item->start_time); // the event time
         $this->assertSame('Abdoun, Street 5', $cakeOrder->event_address);
         $this->assertSame('Flavour: Vanilla', collect($cakeOrder->item->options_snapshot)->firstWhere('key', 'flavor:vanilla')['name']);
         $this->assertSame(0, $this->customer->cartItems()->count());
@@ -172,7 +175,7 @@ class ServiceDetailsTest extends TestCase
         $this->assertSame([true, false], array_column($preview['lines'], 'available'));
     }
 
-    public function test_reviews_only_after_a_completed_booking_once(): void
+    public function test_reviews_only_after_a_delivered_booking_once(): void
     {
         $order = $this->bookAndPay($this->customer, $this->makeService(name: 'Photos'));
         $serviceId = $order->item->service_id;
@@ -181,7 +184,7 @@ class ServiceDetailsTest extends TestCase
         $this->actingAs($this->customer)->postJson("/api/me/bookings/{$order->id}/review", ['rating' => 5])
             ->assertUnprocessable()->assertJsonValidationErrors('booking');
 
-        $order->forceFill(['status' => Order::STATUS_COMPLETED, 'completed_at' => now()])->save();
+        $order->forceFill(['status' => Order::STATUS_DELIVERED, 'delivered_at' => now()])->save();
         $this->actingAs($this->customer)->getJson("/api/me/services/{$serviceId}/review")->assertJsonPath('data.booking_id', $order->id);
 
         $this->actingAs($this->customer)->postJson("/api/me/bookings/{$order->id}/review", ['rating' => 6])->assertUnprocessable()->assertJsonValidationErrors('rating');
@@ -191,5 +194,26 @@ class ServiceDetailsTest extends TestCase
 
         $this->actingAs($this->makeUser('customer'))->postJson("/api/me/bookings/{$order->id}/review", ['rating' => 5])->assertNotFound();
         $this->getJson("/api/services/{$serviceId}")->assertJsonPath('data.rating', 4)->assertJsonPath('data.reviews_count', 1);
+    }
+
+    public function test_a_cancelled_booking_can_be_reviewed_but_open_stages_cannot(): void
+    {
+        $service = $this->makeService(name: 'Balloons');
+        $open = $this->bookAndPay($this->customer, $service);
+
+        // Pending to prepare, preparing and ready: no review yet (and none through the API either).
+        foreach (['active', 'prepare', 'ready'] as $status) {
+            $open->forceFill(['status' => $status])->save();
+            $this->actingAs($this->customer)->getJson("/api/me/bookings/{$open->id}")->assertJsonPath('data.can_review', false);
+            $this->actingAs($this->customer)->postJson("/api/me/bookings/{$open->id}/review", ['rating' => 5])->assertUnprocessable()->assertJsonValidationErrors('booking');
+        }
+
+        // Cancelled: the customer may review it, once.
+        $cancelled = $this->bookAndPay($this->customer, $service, '2027-01-10');
+        app(\App\Services\Booking\CancellationService::class)->cancel($cancelled, $this->vendor, 'Supplier issue');
+        $this->actingAs($this->customer)->getJson("/api/me/bookings/{$cancelled->id}")->assertJsonPath('data.status', 'cancelled')->assertJsonPath('data.can_review', true);
+        $this->actingAs($this->customer)->postJson("/api/me/bookings/{$cancelled->id}/review", ['rating' => 3, 'comment' => 'Kind refund'])->assertCreated();
+        $this->actingAs($this->customer)->getJson("/api/me/bookings/{$cancelled->id}")->assertJsonPath('data.can_review', false);
+        $this->actingAs($this->makeUser('customer'))->postJson("/api/me/bookings/{$cancelled->id}/review", ['rating' => 1])->assertNotFound();
     }
 }

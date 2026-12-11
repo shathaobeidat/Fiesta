@@ -93,8 +93,8 @@ export const chips = {
   visibility: (hidden) => (hidden ? <Chip tone="neutral">Hidden</Chip> : <Chip tone="success">Visible</Chip>),
   bookable: (s) => (s.is_bookable ? <Chip tone="success">Bookable</Chip> : s.is_active ? <Chip tone="warning">Not bookable</Chip> : <Chip tone="neutral">Inactive</Chip>),
 }
-export const STAGES = ['confirmed', 'preparing', 'ready', 'in_progress', 'completed']
-export const STAGE_LABELS = { confirmed: 'Not started', preparing: 'Preparing', ready: 'Ready', in_progress: 'In progress', completed: 'Completed' }
+export const STAGES = ['active', 'prepare', 'ready', 'delivered']
+export const STAGE_LABELS = { active: 'Pending to prepare', prepare: 'Preparing', ready: 'Ready', delivered: 'Delivered' }
 export const TX_TYPES = { customer_payment: 'Customer payment', platform_commission: 'Platform commission', vendor_earning: 'Vendor earning', vendor_payout: 'Vendor payout', refund: 'Refund' }
 
 /** Fulfillment stage with a five-step meter, e.g. "Ready ■■■□□". */

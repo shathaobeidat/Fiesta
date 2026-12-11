@@ -16,13 +16,14 @@ use Illuminate\Validation\ValidationException;
  *  fixed      → 1 unit (one booking of the service)
  *  package    → 1 unit (one package of the service)
  *  per_item   → quantity        (limited by the service rule min/max)
- *  duration   → quantity hours  (limited by the service rule min/max)
+ *  duration   → quantity hours  (limited by the service rule min/max); photography is always hourly
  *  per_person → guest_count     (limited by the service rule min/max)
  *
  * total = base (unit price × units) + selected options + chosen options' extra prices + delivery fee
+ * delivery fee = the area's fee (provider's delivery areas)
  *
  * Fixed and package services are never multiplied by a quantity (approved 2026-12-04).
- * Without a delivery area (a bag line before Checkout) the delivery fee is not known yet: 0.
+ * Without a delivery area (a bag line before Checkout) the delivery fee is 0 until Checkout.
  */
 class PricingService
 {
@@ -43,7 +44,7 @@ class PricingService
         $picked = $this->selectedChoices($service, (array) ($choices['choices'] ?? []));
         $choicesFils = array_sum(array_map(fn ($c) => Money::toFils($c['price']), $picked));
 
-        // A bag line has no area until Checkout: its delivery fee is not known yet.
+        // A bag line has no area until Checkout: delivery is added there.
         $hasArea = trim((string) ($choices['delivery_area'] ?? '')) !== '';
         $zone = $hasArea ? $this->deliveryZone($service, $choices['delivery_area']) : ['area' => null, 'area_ar' => null, 'fee' => 0];
         $deliveryFils = Money::toFils($zone['fee']);

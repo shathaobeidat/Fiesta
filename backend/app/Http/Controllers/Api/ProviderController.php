@@ -47,7 +47,7 @@ class ProviderController extends Controller
             'areas' => array_map(fn ($z) => ['area' => $z['area'], 'area_ar' => $z['area_ar'] ?? null], $provider->delivery_zones ?? []),
             'rating' => $provider->provider_reviews_avg_rating !== null ? round((float) $provider->provider_reviews_avg_rating, 1) : null,
             'reviews_count' => (int) $provider->provider_reviews_count,
-            'portfolio' => array_values($provider->portfolio ?? []),
+            'portfolio' => $provider->portfolio_urls,
             'reviews' => $reviews->map(fn (Review $r) => [
                 'id' => $r->id,
                 'rating' => $r->rating,

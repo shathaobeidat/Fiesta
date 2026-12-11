@@ -57,7 +57,6 @@ class ServiceController extends Controller
                 'image' => $s->images[0] ?? null,
                 'price' => (string) $s->price,
                 'pricing_method' => $s->pricing_method,
-                'pricing_unit' => $s->pricing_unit,
                 'is_active' => (bool) $s->is_active,
                 // Customers can book it: service, category and provider are all active (and the provider approved).
                 'is_bookable' => $bookable->has($s->id),

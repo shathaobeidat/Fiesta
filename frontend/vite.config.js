@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 
 /*
  * The React app and the Laravel API look like ONE website to the browser:
- * Vite forwards /api and /sanctum to Laravel (php artisan serve on :8000).
+ * Vite forwards /api, /sanctum and /storage (uploaded photos) to Laravel (php artisan serve on :8000).
  * Same origin = Sanctum session cookies + CSRF work without any CORS setup.
  * Port 5175 (5173 is used by the portfolio project on this machine).
  */
@@ -17,6 +17,7 @@ export default defineConfig({
     proxy: {
       '/api': { target: backend, changeOrigin: false },
       '/sanctum': { target: backend, changeOrigin: false },
+      '/storage': { target: backend, changeOrigin: false }, // uploaded service photos
     },
   },
 })

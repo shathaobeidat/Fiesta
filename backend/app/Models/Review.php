@@ -22,7 +22,7 @@ class Review extends Model
     /**
      * Business rule enforced on the backend for every way a review can be created:
      * only the customer who booked the service, for that same service,
-     * and only after the booking is completed. Fake reviews are impossible by design.
+     * and only once the booking is delivered or cancelled. Fake reviews are impossible by design.
      */
     protected static function booted(): void
     {
@@ -31,13 +31,13 @@ class Review extends Model
 
             $isValid = $item
                 && $item->order
-                && $item->order->status === Order::STATUS_COMPLETED
+                && in_array($item->order->status, Order::REVIEWABLE_STAGES, true)
                 && (int) $item->order->customer_id === (int) $review->customer_id
                 && (int) $item->service_id === (int) $review->service_id;
 
             if (! $isValid) {
                 throw ValidationException::withMessages([
-                    'order_item_id' => __('A review can only be left by the customer who booked this service, after it has been completed.'),
+                    'order_item_id' => __('A review can only be left by the customer who booked this service, once it is delivered or cancelled.'),
                 ]);
             }
         });

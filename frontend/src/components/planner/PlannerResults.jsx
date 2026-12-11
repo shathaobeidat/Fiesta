@@ -7,9 +7,8 @@ import { formatMoney } from '../../lib/format.js'
 import { CheckIcon } from '../Icons.jsx'
 import { Button } from '../ds/Button.jsx'
 import { Badge } from '../ds/Display.jsx'
-import { Field } from '../ds/Field.jsx'
 import { useToast } from '../ds/Toast.jsx'
-import { CatalogCard, GiftBox, ProviderDrawer, ServicePicker } from './PlannerParts.jsx'
+import { CatalogCard, GiftBox, ProviderDrawer, ServicePicker, ServicePreview } from './PlannerParts.jsx'
 
 /*
  * Step 3 — the three packages as gift boxes (spec 9.6–9.18).
@@ -19,7 +18,7 @@ import { CatalogCard, GiftBox, ProviderDrawer, ServicePicker } from './PlannerPa
  * only sends service ids and quantities, never prices. "Add to bag" saves the customised
  * package as one bag line; the customer stays here and can keep browsing.
  */
-export default function PlannerResults({ results, prompt, address, setAddress, onEditRequirements, onStartOver }) {
+export default function PlannerResults({ results, prompt, onEditRequirements, onStartOver }) {
   const { t, pick, lang } = useI18n()
   const { setCartCount } = useSession()
   const toast = useToast()
@@ -34,6 +33,7 @@ export default function PlannerResults({ results, prompt, address, setAddress, o
   const [opened, setOpened] = useState(() => new Set())
   const [picker, setPicker] = useState(null)
   const [providerId, setProviderId] = useState(null)
+  const [previewId, setPreviewId] = useState(null) // a service opened from its card
   const [comparing, setComparing] = useState(false)
 
   const filters = results.filters
@@ -78,15 +78,10 @@ export default function PlannerResults({ results, prompt, address, setAddress, o
   }
 
   const addToBag = async (pack) => {
-    if (!address?.trim()) {
-      toast.error(t('planner.addressNeeded'))
-      document.getElementById('pl-address')?.focus()
-      return
-    }
     patch(pack.level, { adding: true })
     try {
       const { data } = await api.post('/planner/cart', {
-        filters: { ...filters, event_address: address.trim() },
+        filters, // the event location is pinned at Checkout
         level: pack.level,
         items: pack.items,
         explanation: pack.customized ? null : pack.explanation,
@@ -169,6 +164,7 @@ export default function PlannerResults({ results, prompt, address, setAddress, o
                   line={line}
                   busy={current.updating}
                   onProvider={setProviderId}
+                  onOpen={setPreviewId}
                   onReplace={() => setPicker({ type: 'replace', level: current.level, index, line })}
                   onRemove={() => removeLine(current, index)}
                 />
@@ -179,10 +175,6 @@ export default function PlannerResults({ results, prompt, address, setAddress, o
             </div>
 
             <div className="pl-bag">
-              <Field
-                id="pl-address" className="pl-bag__address" label={t('planner.fields.event_address')} value={address ?? ''} maxLength={500}
-                onChange={(e) => setAddress(e.target.value)} hint={address?.trim() ? undefined : t('planner.addressNeeded')}
-              />
               {current.inBag ? (
                 <Button size="lg" variant="secondary" onClick={() => navigate('/bag')}><CheckIcon /> {t('planner.inBag')} · {t('planner.viewBag')}</Button>
               ) : (
@@ -260,6 +252,7 @@ export default function PlannerResults({ results, prompt, address, setAddress, o
         onClose={() => setPicker(null)}
       />
       <ProviderDrawer providerId={providerId} onClose={() => setProviderId(null)} />
+      <ServicePreview serviceId={previewId} onClose={() => setPreviewId(null)} />
     </section>
   )
 }

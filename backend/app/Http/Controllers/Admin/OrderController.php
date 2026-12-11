@@ -58,7 +58,7 @@ class OrderController extends Controller
     {
         // One order = one booking. The drawer shows it as a checkout with a single provider part,
         // plus the other bookings paid in the same checkout (same checkout_group).
-        $order->load(['customer', 'vendor', 'item.service.category', 'paymentAttempts' => fn ($q) => $q->latest()]);
+        $order->load(['customer', 'vendor', 'item.service.category', 'payments' => fn ($q) => $q->latest()]);
         $group = Order::with(['vendor', 'item.service.category'])
             ->where('checkout_group', $order->checkout_group)
             ->orderBy('id')
@@ -73,7 +73,7 @@ class OrderController extends Controller
                     'email' => $order->customer?->email,
                     'phone' => $order->customer?->phone,
                 ],
-                'payments' => $order->paymentAttempts->map(fn ($t) => [
+                'payments' => $order->payments->map(fn ($t) => [
                     'id' => $t->id,
                     'amount' => (string) $t->amount,
                     'status' => $t->status,
@@ -96,6 +96,7 @@ class OrderController extends Controller
                         'service_name' => $booking->item->service_name_snapshot,
                         'category' => $booking->item->service?->category?->name,
                         'quantity' => $booking->item->quantity,
+                        'pricing_method' => $booking->item->pricing_method_snapshot, // duration = quantity is hours
                         'event_date' => $booking->item->event_date?->toDateString(),
                         'unit_price' => (string) $booking->item->unit_price_snapshot,
                         'total_price' => (string) $booking->total_amount,

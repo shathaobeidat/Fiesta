@@ -39,7 +39,6 @@ export function Rating({ rating, count }) {
     <span className="fx-rating" aria-label={t('ds.ratingLabel', { r: rating.toFixed(1), n: count ?? 0 })}>
       <span className="fx-rating__star" aria-hidden="true"><StarIcon /></span>
       <span aria-hidden="true">{rating.toFixed(1)}</span>
-      {count !== undefined && <span className="fx-rating__count" aria-hidden="true">({count})</span>}
     </span>
   )
 }

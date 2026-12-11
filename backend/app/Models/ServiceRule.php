@@ -7,20 +7,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * Booking limits of one service.
- * weekly_slots: [{"day":"sat","start":"16:00","end":"20:00","capacity":2}]
- * A booking must fit a slot with free capacity AND stay within daily_limit and weekly_limit
- * (the week runs Saturday to Friday).
+ * Booking limits of one service: quantities, advance notice, and daily_limit / weekly_limit
+ * (the week runs Saturday to Friday; null = no cap). Weekly times were removed on 2026-12-11:
+ * every day is open within Fiesta's working hours (config fiesta.working_hours).
  */
 class ServiceRule extends Model
 {
     use SoftDeletes;
 
-    public const DAYS = ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'];
-
     protected $fillable = [
         'service_id', 'min_quantity', 'max_quantity', 'advance_notice_days',
-        'daily_limit', 'weekly_limit', 'weekly_slots',
+        'daily_limit', 'weekly_limit',
     ];
 
     protected function casts(): array
@@ -31,7 +28,6 @@ class ServiceRule extends Model
             'advance_notice_days' => 'integer',
             'daily_limit' => 'integer',
             'weekly_limit' => 'integer',
-            'weekly_slots' => 'array',
         ];
     }
 

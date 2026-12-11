@@ -18,6 +18,14 @@ return [
     // The delivery fee is EXCLUDED: it goes to the provider in full.
     'commission_rate' => (float) env('FIESTA_COMMISSION_RATE', 10),
 
+    // Categories booked by the hour (approved 2026-12-11): the price is the hourly rate and the
+    // customer chooses the number of hours instead of guests. Matched by the category's slug.
+    'hourly_categories' => ['photography'],
+
+    // Weekly times were removed (2026-12-11): every provider can be booked every day within these
+    // hours (Amman time), unless the date is blocked or a booking limit is reached.
+    'working_hours' => ['open' => '10:00', 'close' => '23:00'],
+
     // All prices and payments are in Jordanian Dinar (3 decimal places).
     'currency' => env('FIESTA_CURRENCY', 'JOD'),
 

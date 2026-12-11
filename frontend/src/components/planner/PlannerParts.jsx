@@ -38,7 +38,7 @@ export function GiftBox({ pack, isOpen, wasOpened, onOpen }) {
 }
 
 /* ---------- One service inside an opened box (mini service catalog) ---------- */
-export function CatalogCard({ line, onReplace, onRemove, onProvider, busy }) {
+export function CatalogCard({ line, onReplace, onRemove, onProvider, onOpen, busy }) {
   const { t, pick, lang } = useI18n()
   const service = line.service
   const name = pick(service, 'name')
@@ -47,12 +47,17 @@ export function CatalogCard({ line, onReplace, onRemove, onProvider, busy }) {
   return (
     <article className="fx-card fx-card--editorial pl-service">
       <div className="pl-service__media">
-        <CardImage src={service.image} alt={name} sizes="(max-width: 720px) 100vw, 30vw" />
+        {/* The picture and the name open the service (the package stays as it is behind it). */}
+        {onOpen
+          ? <button type="button" className="pl-service__open" onClick={() => onOpen(service.id)} aria-label={t('planner.openService', { name })}><CardImage src={service.image} alt="" sizes="(max-width: 720px) 100vw, 30vw" /></button>
+          : <CardImage src={service.image} alt={name} sizes="(max-width: 720px) 100vw, 30vw" />}
         {service.category && <Badge tone="blush">{pick(service.category, 'name')}</Badge>}
         <FavoriteToggle type="service" id={service.id} name={name} />
       </div>
       <div className="pl-service__body">
-        <h3 className="fx-card__title">{name}</h3>
+        <h3 className="fx-card__title">
+          {onOpen ? <button type="button" className="pl-service__title" onClick={() => onOpen(service.id)}>{name}</button> : name}
+        </h3>
         {service.provider && (onProvider ? (
           <button type="button" className="fx-link fx-link--button pl-service__provider" onClick={() => onProvider(service.provider.id)}>
             {t('common.by')} {pick(service.provider, 'name')}
@@ -63,7 +68,7 @@ export function CatalogCard({ line, onReplace, onRemove, onProvider, busy }) {
         <Rating rating={service.rating} count={service.reviews_count} />
         {description && <p className="fx-card__text pl-clamp">{description}</p>}
         <p className="pl-service__meta">
-          {line.quantity > 1 && <span>{t('planner.qty', { q: line.quantity, unit: lang === 'ar' ? t(`common.per.${service.pricing_method}`) : line.unit })}</span>}
+          {line.quantity > 1 && <span>{t('planner.qty', { q: line.quantity, unit: t(`common.per.${service.pricing_method}`) })}</span>}
           {line.start_time && <span>{t('planner.at', { time: formatTime(line.start_time, lang) })}</span>}
         </p>
         <div className="pl-service__foot">
@@ -142,6 +147,63 @@ export function ServicePicker({ mode, filters, currentIds, lang, onPick, onClose
             <Button block onClick={() => onPick(option)}>{mode.type === 'replace' ? t('planner.pickThis') : t('planner.add')}</Button>
           </div>
         ))}
+      </div>
+    </Modal>
+  )
+}
+
+/* ---------- A service of the package, opened from its card (2026-12-11) ----------
+ * Shown in a side panel so the generated package stays exactly as it is; "Back to the package"
+ * closes it. Uses the public service page data (GET /api/services/{id}).
+ */
+export function ServicePreview({ serviceId, onClose }) {
+  const { t, pick, lang } = useI18n()
+  const { data, loading, error } = useApi(serviceId ? `/services/${serviceId}` : null)
+  const s = data?.data
+  const [image, setImage] = useState(0)
+  useEffect(() => setImage(0), [serviceId])
+  const unit = s && t(`common.per.${s.pricing_method}`)
+
+  return (
+    <Modal open={serviceId !== null} onClose={onClose} title={s ? pick(s, 'name') : t('planner.serviceDetails')} placement="drawer" closeLabel={t('nav.close')}>
+      <div className="pl-preview">
+        {loading && <><Skeleton height={220} radius={14} /><Skeleton height={18} /><Skeleton height={60} /></>}
+        {error && <StateBlock tone="error" icon="!" title={t('common.error')} />}
+        {s && (
+          <>
+            <div className="pl-preview__gallery">
+              <CardImage src={s.images?.[image] ?? s.image} alt={pick(s, 'name')} sizes="420px" />
+              {s.images?.length > 1 && (
+                <div className="pl-preview__thumbs">
+                  {s.images.map((src, i) => (
+                    <button key={src} type="button" aria-pressed={i === image} aria-label={t('planner.photo', { n: i + 1 })} onClick={() => setImage(i)}>
+                      <CardImage src={src} alt="" ratio={1} sizes="64px" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="pl-preview__head">
+              {s.category && <Badge tone="blush">{pick(s.category, 'name')}</Badge>}
+              <Rating rating={s.rating} />
+              {s.provider && <span className="fx-muted">{t('common.by')} {pick(s.provider, 'name')}</span>}
+            </div>
+            <Price amount={s.price} unit={unit} />
+            {pick(s, 'description') && <p className="fx-text">{pick(s, 'description')}</p>}
+            {s.inclusions?.length > 0 && (
+              <div>
+                <h3 className="pl-provider__title">{t('planner.included')}</h3>
+                <ul className="pl-preview__list">{s.inclusions.map((i) => <li key={i.en}>{lang === 'ar' ? i.ar || i.en : i.en}</li>)}</ul>
+              </div>
+            )}
+            {s.specifications?.length > 0 && (
+              <dl className="pl-preview__specs">
+                {s.specifications.map((sp) => <div key={sp.key}><dt>{pick(sp, 'label')}</dt><dd>{pick(sp, 'value')}</dd></div>)}
+              </dl>
+            )}
+          </>
+        )}
+        <Button block variant="ghost" onClick={onClose}><span className="pl-flip" aria-hidden="true">←</span> {t('planner.backToPackage')}</Button>
       </div>
     </Modal>
   )

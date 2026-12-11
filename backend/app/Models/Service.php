@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  *  per_person → price × guest_count
  *  package    → price (one package of the service)
  *  duration   → price × hours
+ * Photography (config fiesta.hourly_categories) is always booked by the hour: price = hourly rate.
+ * images = the photos' links, primary first (from service_images).
  * options = paid add-ons: [{"key","name","name_ar","price"}]
  * inclusions = what is included: [{"en","ar"}]
  */
@@ -30,15 +32,13 @@ class Service extends Model
 
     protected $fillable = [
         'vendor_id', 'category_id', 'name', 'name_ar', 'description', 'description_ar',
-        'price', 'pricing_method', 'duration_minutes', 'pricing_unit', 'images', 'options', 'inclusions', 'specifications', 'choice_groups',
+        'price', 'pricing_method', 'options', 'inclusions', 'specifications', 'choice_groups',
     ];
 
     protected function casts(): array
     {
         return [
             'price' => 'decimal:3',
-            'duration_minutes' => 'integer',
-            'images' => 'array',
             'options' => 'array',
             'inclusions' => 'array',
             // Details page (config/fiesta_services.php lists the keys per category).
@@ -46,6 +46,26 @@ class Service extends Model
             'choice_groups' => 'array',
             'is_active' => 'boolean',
         ];
+    }
+
+    /** Photos are always loaded with the service (a service is shown with its pictures). */
+    protected $with = ['serviceImages'];
+
+    /** Booked by the hour because of its category (e.g. photography). */
+    public function isHourly(): bool
+    {
+        return in_array($this->category?->slug, config('fiesta.hourly_categories', []), true);
+    }
+
+    /** The photos' links, primary first: the same list the site always used. */
+    public function getImagesAttribute(): array
+    {
+        return $this->serviceImages->map->url()->values()->all();
+    }
+
+    public function serviceImages(): HasMany
+    {
+        return $this->hasMany(ServiceImage::class)->orderByDesc('is_primary')->orderBy('sort_order')->orderBy('id');
     }
 
     /** Visible to customers: active service, active category, active and approved provider. */

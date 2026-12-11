@@ -61,25 +61,21 @@ trait BooksServices
     }
 
     /**
-     * A fixed-price service with no service limits. By default it is open Saturday and Sunday
-     * 16:00–20:00 with room for 5 bookings per slot; pass $slots to choose other times.
+     * A fixed-price service, open every day within the working hours (10:00–23:00), with room for
+     * $dailyLimit bookings a day (null = no cap). Weekly times were removed on 2026-12-11.
      */
-    protected function makeService(?User $vendor = null, string $name = 'Celebration Cake', float $price = 50, ?array $slots = null): Service
+    protected function makeService(?User $vendor = null, string $name = 'Celebration Cake', float $price = 50, ?int $dailyLimit = 5): Service
     {
         $service = new Service([
             'vendor_id' => ($vendor ?? $this->vendor)->id, 'category_id' => $this->category->id,
-            'name' => $name, 'price' => $price, 'pricing_method' => 'fixed', 'pricing_unit' => 'per cake',
+            'name' => $name, 'price' => $price, 'pricing_method' => 'fixed',
         ]);
         $service->is_active = true;
         $service->save();
 
         ServiceRule::create([
             'service_id' => $service->id, 'min_quantity' => 1, 'max_quantity' => 5, 'advance_notice_days' => 1,
-            'daily_limit' => null, 'weekly_limit' => null,
-            'weekly_slots' => $slots ?? [
-                ['day' => 'sat', 'start' => '16:00', 'end' => '20:00', 'capacity' => 5],
-                ['day' => 'sun', 'start' => '16:00', 'end' => '20:00', 'capacity' => 5],
-            ],
+            'daily_limit' => $dailyLimit, 'weekly_limit' => null,
         ]);
 
         return $service;

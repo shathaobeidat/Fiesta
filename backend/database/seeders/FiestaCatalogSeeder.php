@@ -7,6 +7,7 @@ use App\Models\EventType;
 use App\Models\Package;
 use App\Models\PackageItem;
 use App\Models\Service;
+use App\Models\ServiceImage;
 use App\Models\ServiceRule;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -223,7 +224,7 @@ class FiestaCatalogSeeder extends Seeder
                 'name' => 'Custom Celebration Cake', 'name_ar' => 'كيكة احتفال حسب الطلب',
                 'description' => 'A layered celebration cake designed around your theme, baked fresh the day before your event.',
                 'description_ar' => 'كيكة طبقات مصممة حسب ثيم مناسبتك، تُخبز طازجة قبل المناسبة بيوم.',
-                'price' => 18.000, 'pricing_method' => 'per_item', 'pricing_unit' => 'per kg', 'duration' => 30,
+                'price' => 18.000, 'pricing_method' => 'per_item',
                 'images' => ['1606983340126-99ab4feaa64a', '1558301211-0d8c8ddee6ec'],
                 'options' => [['key' => 'fondant_design', 'name' => 'Fondant design', 'name_ar' => 'تصميم فوندان', 'price' => 15.000], ['key' => 'cake_topper', 'name' => 'Personalised topper', 'name_ar' => 'توبر بالاسم', 'price' => 5.000]],
                 'inclusions' => [['en' => 'Theme consultation', 'ar' => 'استشارة لاختيار الثيم'], ['en' => 'Cake board and box', 'ar' => 'قاعدة وعلبة للكيكة']],
@@ -234,7 +235,7 @@ class FiestaCatalogSeeder extends Seeder
                 'name' => 'Mini Dessert Box', 'name_ar' => 'بوكس حلويات صغيرة',
                 'description' => 'Bite-sized tarts, cupcakes and pastries, boxed and ready to serve.',
                 'description_ar' => 'تارت وكب كيك ومعجنات صغيرة، مغلفة وجاهزة للتقديم.',
-                'price' => 1.250, 'pricing_method' => 'per_item', 'pricing_unit' => 'per piece', 'duration' => 30,
+                'price' => 1.250, 'pricing_method' => 'per_item',
                 'images' => ['1670819916757-e8d5935a6c65', '1530648672449-81f6c723e2f1'],
                 'options' => [['key' => 'gift_box', 'name' => 'Gift box packaging', 'name_ar' => 'تغليف علب هدايا', 'price' => 6.000]],
                 'inclusions' => [['en' => 'Assorted flavours', 'ar' => 'نكهات متنوعة'], ['en' => 'Serving trays', 'ar' => 'صواني تقديم']],
@@ -245,7 +246,7 @@ class FiestaCatalogSeeder extends Seeder
                 'name' => 'Styled Dessert Table', 'name_ar' => 'طاولة حلويات كاملة',
                 'description' => 'A complete dessert table styled in your colours, set up at your venue.',
                 'description_ar' => 'طاولة حلويات كاملة بألوان مناسبتك، تُجهَّز في مكان الحفل.',
-                'price' => 4.500, 'pricing_method' => 'per_person', 'pricing_unit' => 'per guest', 'duration' => 90,
+                'price' => 4.500, 'pricing_method' => 'per_person',
                 'images' => ['1765946026563-4f9db06eb328', '1508349307373-ab2edc239589'],
                 'options' => [['key' => 'cake_centerpiece', 'name' => 'Centerpiece cake', 'name_ar' => 'كيكة رئيسية للطاولة', 'price' => 30.000]],
                 'inclusions' => [['en' => 'Stands and table styling', 'ar' => 'استاندات وتنسيق الطاولة'], ['en' => 'Set-up and pick-up', 'ar' => 'التركيب والاستلام']],
@@ -256,7 +257,7 @@ class FiestaCatalogSeeder extends Seeder
                 'name' => 'Personalised Guest Favors', 'name_ar' => 'توزيعات ضيوف بالأسماء',
                 'description' => 'Small favor bags with sweets and a name tag for every guest.',
                 'description_ar' => 'أكياس توزيعات صغيرة فيها حلوى وبطاقة باسم كل ضيف.',
-                'price' => 2.750, 'pricing_method' => 'per_item', 'pricing_unit' => 'per piece', 'duration' => 30,
+                'price' => 2.750, 'pricing_method' => 'per_item',
                 'images' => ['1765946025035-ee05aaad2250', '1683743238422-b470d3609b21'],
                 'options' => [['key' => 'premium_wrap', 'name' => 'Premium satin ribbon', 'name_ar' => 'شريطة ساتان فاخرة', 'price' => 8.000]],
                 'inclusions' => [['en' => 'Name tag per favor', 'ar' => 'بطاقة اسم لكل توزيعة'], ['en' => 'Colour-matched wrapping', 'ar' => 'تغليف بألوان المناسبة']],
@@ -267,7 +268,7 @@ class FiestaCatalogSeeder extends Seeder
                 'name' => 'Luxury Gift Hamper', 'name_ar' => 'سلة هدايا فاخرة',
                 'description' => 'A hand-arranged hamper with flowers, sweets and small treats.',
                 'description_ar' => 'سلة منسقة يدوياً فيها ورود وحلويات وهدايا صغيرة.',
-                'price' => 45.000, 'pricing_method' => 'fixed', 'pricing_unit' => 'per hamper', 'duration' => 30,
+                'price' => 45.000, 'pricing_method' => 'fixed',
                 'images' => ['1508899203029-1c9eb493c9bd', '1588821323157-9fc67e64659c'],
                 'options' => [['key' => 'greeting_card', 'name' => 'Handwritten card', 'name_ar' => 'بطاقة بخط اليد', 'price' => 3.000]],
                 'inclusions' => [['en' => 'Fresh flowers', 'ar' => 'ورود طبيعية'], ['en' => 'Delivery-ready basket', 'ar' => 'سلة جاهزة للتوصيل']],
@@ -278,7 +279,7 @@ class FiestaCatalogSeeder extends Seeder
                 'name' => 'Engraved Keepsake Box', 'name_ar' => 'صندوق ذكرى محفور',
                 'description' => 'A wooden keepsake box engraved with names and the date of your celebration.',
                 'description_ar' => 'صندوق خشبي محفور عليه الأسماء وتاريخ المناسبة.',
-                'price' => 12.000, 'pricing_method' => 'per_item', 'pricing_unit' => 'per box', 'duration' => 30,
+                'price' => 12.000, 'pricing_method' => 'per_item',
                 'images' => ['1549315393-aeac60e09d29', '1607437817193-3b3b029b5b75'],
                 'options' => [['key' => 'velvet_lining', 'name' => 'Velvet lining', 'name_ar' => 'بطانة مخمل', 'price' => 4.000]],
                 'inclusions' => [['en' => 'Custom engraving', 'ar' => 'حفر حسب الطلب'], ['en' => 'Gift wrapping', 'ar' => 'تغليف هدية']],
@@ -289,7 +290,7 @@ class FiestaCatalogSeeder extends Seeder
                 'name' => 'Printed Invitation Cards', 'name_ar' => 'بطاقات دعوة مطبوعة',
                 'description' => 'Invitation cards designed for your occasion and printed on premium paper.',
                 'description_ar' => 'بطاقات دعوة مصممة لمناسبتك ومطبوعة على ورق فاخر.',
-                'price' => 0.850, 'pricing_method' => 'per_item', 'pricing_unit' => 'per card', 'duration' => 30,
+                'price' => 0.850, 'pricing_method' => 'per_item',
                 'images' => ['1738898179451-b5fc497f9f8e', '1732649124686-3bab54f79aa3'],
                 'options' => [['key' => 'envelopes', 'name' => 'Matching envelopes', 'name_ar' => 'أظرف مطابقة', 'price' => 10.000], ['key' => 'gold_foil', 'name' => 'Gold foil finish', 'name_ar' => 'طباعة ذهبية', 'price' => 15.000]],
                 'inclusions' => [['en' => 'Two design revisions', 'ar' => 'تعديلين على التصميم'], ['en' => 'Arabic and English text', 'ar' => 'نص عربي وإنجليزي']],
@@ -300,7 +301,7 @@ class FiestaCatalogSeeder extends Seeder
                 'name' => 'Welcome Sign', 'name_ar' => 'لوحة ترحيب',
                 'description' => 'A large printed welcome sign on a stand, matching your invitation design.',
                 'description_ar' => 'لوحة ترحيب كبيرة على ستاند، بنفس تصميم الدعوة.',
-                'price' => 35.000, 'pricing_method' => 'fixed', 'pricing_unit' => 'per sign', 'duration' => 30,
+                'price' => 35.000, 'pricing_method' => 'fixed',
                 'images' => ['1600577916048-804c9191e36c'],
                 'options' => [['key' => 'easel', 'name' => 'Wooden easel', 'name_ar' => 'ستاند خشبي', 'price' => 10.000]],
                 'inclusions' => [['en' => 'Custom design', 'ar' => 'تصميم خاص'], ['en' => 'Foam board print', 'ar' => 'طباعة على فوم بورد']],
@@ -311,7 +312,7 @@ class FiestaCatalogSeeder extends Seeder
                 'name' => 'Party Stickers & Labels', 'name_ar' => 'ستيكرات وليبلات للحفلة',
                 'description' => 'Custom stickers, tags and labels for favors, boxes and bottles.',
                 'description_ar' => 'ستيكرات وتاغات وليبلات مخصصة للتوزيعات والعلب والقناني.',
-                'price' => 0.250, 'pricing_method' => 'per_item', 'pricing_unit' => 'per sticker', 'duration' => 30,
+                'price' => 0.250, 'pricing_method' => 'per_item',
                 'images' => ['1571907483086-3c0ea40cc16d', '1571907483091-fbe746bee132'],
                 'options' => [['key' => 'die_cut', 'name' => 'Custom die-cut shape', 'name_ar' => 'قص بشكل خاص', 'price' => 7.000]],
                 'inclusions' => [['en' => 'Name and date design', 'ar' => 'تصميم بالاسم والتاريخ'], ['en' => 'Matte or gloss finish', 'ar' => 'لمسة مطفية أو لامعة']],
@@ -322,7 +323,7 @@ class FiestaCatalogSeeder extends Seeder
                 'name' => 'Event Photography Coverage', 'name_ar' => 'تغطية تصوير المناسبة',
                 'description' => 'A professional photographer covering your celebration, billed by the hour.',
                 'description_ar' => 'مصور محترف يغطي مناسبتك، والسعر بالساعة.',
-                'price' => 75.000, 'pricing_method' => 'duration', 'pricing_unit' => 'per hour', 'duration' => 60,
+                'price' => 75.000, 'pricing_method' => 'duration',
                 'images' => ['1563404203912-0b424db17de6', '1570459061335-c3acc6926ab7'],
                 'options' => [['key' => 'printed_album', 'name' => 'Printed photo album', 'name_ar' => 'ألبوم صور مطبوع', 'price' => 40.000], ['key' => 'extra_edits', 'name' => '50 extra edited photos', 'name_ar' => '50 صورة معدلة إضافية', 'price' => 25.000]],
                 'inclusions' => [['en' => 'Edited photos within 7 days', 'ar' => 'صور معدلة خلال 7 أيام'], ['en' => 'Online gallery', 'ar' => 'معرض صور أونلاين']],
@@ -331,20 +332,20 @@ class FiestaCatalogSeeder extends Seeder
             'photo_package' => [
                 'vendor' => 'goldenhour', 'category' => 'photography', 'events' => $all,
                 'name' => 'Celebration Photo Package', 'name_ar' => 'باكج تصوير المناسبة',
-                'description' => 'Three hours of coverage with 150 edited photos in natural, warm tones.',
-                'description_ar' => 'ثلاث ساعات تغطية مع 150 صورة معدلة بألوان دافئة وطبيعية.',
-                'price' => 250.000, 'pricing_method' => 'package', 'pricing_unit' => 'per package', 'duration' => 180,
+                'description' => 'Hourly coverage for up to four hours, with edited photos in natural, warm tones.',
+                'description_ar' => 'تغطية بالساعة حتى أربع ساعات، مع صور معدلة بألوان دافئة وطبيعية.',
+                'price' => 62.500, 'pricing_method' => 'duration',
                 'images' => ['1508657794088-375f2f60c581'],
                 'options' => [['key' => 'short_video', 'name' => 'One-minute highlight video', 'name_ar' => 'فيديو ملخص دقيقة', 'price' => 60.000]],
-                'inclusions' => [['en' => '3 hours of coverage', 'ar' => '3 ساعات تغطية'], ['en' => '150 edited photos', 'ar' => '150 صورة معدلة']],
-                'rule' => [1, 1, 5, 1, 5],
+                'inclusions' => [['en' => 'Up to 4 hours of coverage', 'ar' => 'حتى 4 ساعات تغطية'], ['en' => '150 edited photos for 4 hours', 'ar' => '150 صورة معدلة لأربع ساعات']],
+                'rule' => [1, 4, 5, 1, 5],
             ],
             'photo_booth' => [
                 'vendor' => 'goldenhour', 'category' => 'photography', 'events' => $all,
                 'name' => 'Photo Booth', 'name_ar' => 'فوتو بوث',
                 'description' => 'A photo booth with props and instant prints for your guests.',
                 'description_ar' => 'فوتو بوث مع إكسسوارات وطباعة فورية لضيوفك.',
-                'price' => 60.000, 'pricing_method' => 'duration', 'pricing_unit' => 'per hour', 'duration' => 60,
+                'price' => 60.000, 'pricing_method' => 'duration',
                 'images' => ['1746587224861-521244472226', '1778641603107-850c6a5f66c0'],
                 'options' => [['key' => 'custom_frame', 'name' => 'Custom print frame', 'name_ar' => 'إطار طباعة مخصص', 'price' => 15.000]],
                 'inclusions' => [['en' => 'Unlimited instant prints', 'ar' => 'طباعة فورية غير محدودة'], ['en' => 'Props and attendant', 'ar' => 'إكسسوارات ومشرف']],
@@ -355,7 +356,7 @@ class FiestaCatalogSeeder extends Seeder
                 'name' => 'Celebration Buffet', 'name_ar' => 'بوفيه مناسبات',
                 'description' => 'A home-style buffet of mains, salads and bread, served hot at your venue.',
                 'description_ar' => 'بوفيه بطابع بيتي من أطباق رئيسية وسلطات وخبز، يُقدَّم ساخناً في مكان الحفل.',
-                'price' => 9.500, 'pricing_method' => 'per_person', 'pricing_unit' => 'per guest', 'duration' => 120,
+                'price' => 9.500, 'pricing_method' => 'per_person',
                 'images' => ['1696940823960-ee5242bddc47', '1576842546422-60562b9242ae'],
                 'options' => [['key' => 'dessert_station', 'name' => 'Dessert station', 'name_ar' => 'ركن حلويات', 'price' => 40.000], ['key' => 'waiter', 'name' => 'Serving staff', 'name_ar' => 'طاقم تقديم', 'price' => 35.000]],
                 'inclusions' => [['en' => 'Chafing dishes and set-up', 'ar' => 'سخانات وتجهيز'], ['en' => 'Disposable tableware', 'ar' => 'أدوات مائدة']],
@@ -366,7 +367,7 @@ class FiestaCatalogSeeder extends Seeder
                 'name' => 'Canapés & Light Bites', 'name_ar' => 'كانابيه وضيافة خفيفة',
                 'description' => 'Assorted canapés and finger food for a standing reception.',
                 'description_ar' => 'تشكيلة كانابيه ومقبلات صغيرة لاستقبال الضيوف.',
-                'price' => 6.000, 'pricing_method' => 'per_person', 'pricing_unit' => 'per guest', 'duration' => 90,
+                'price' => 6.000, 'pricing_method' => 'per_person',
                 'images' => ['1771154136172-0633db70b7dc', '1650847897525-64244fc9f8df'],
                 'options' => [['key' => 'fresh_juice', 'name' => 'Fresh juice bar', 'name_ar' => 'ركن عصائر طازجة', 'price' => 30.000]],
                 'inclusions' => [['en' => '6 pieces per guest', 'ar' => '6 قطع لكل ضيف'], ['en' => 'Serving platters', 'ar' => 'صواني تقديم']],
@@ -377,7 +378,7 @@ class FiestaCatalogSeeder extends Seeder
                 'name' => 'Arabic Coffee & Tea Corner', 'name_ar' => 'ركن قهوة عربية وشاي',
                 'description' => 'A traditional coffee and tea corner with a host serving your guests.',
                 'description_ar' => 'ركن قهوة عربية وشاي تقليدي مع مقدّم يخدم ضيوفك.',
-                'price' => 40.000, 'pricing_method' => 'duration', 'pricing_unit' => 'per hour', 'duration' => 60,
+                'price' => 40.000, 'pricing_method' => 'duration',
                 'images' => ['1774529233247-d3f34ed11994', '1604924434662-4127d9fa3070'],
                 'options' => [['key' => 'dates_platter', 'name' => 'Dates platter', 'name_ar' => 'صينية تمر', 'price' => 12.000]],
                 'inclusions' => [['en' => 'Host in traditional dress', 'ar' => 'مقدّم بلباس تقليدي'], ['en' => 'Cups and serving set', 'ar' => 'فناجين وأدوات تقديم']],
@@ -388,7 +389,7 @@ class FiestaCatalogSeeder extends Seeder
                 'name' => 'Floral Table Styling', 'name_ar' => 'تنسيق ورود للطاولات',
                 'description' => 'Fresh floral centerpieces and table styling for your celebration.',
                 'description_ar' => 'تنسيق ورود طبيعية وسنترات للطاولات في مناسبتك.',
-                'price' => 180.000, 'pricing_method' => 'fixed', 'pricing_unit' => 'per event', 'duration' => 120,
+                'price' => 180.000, 'pricing_method' => 'fixed',
                 'images' => ['1690974549891-54c691419401', '1569387006778-d468606c407b'],
                 'options' => [['key' => 'entrance_arrangement', 'name' => 'Entrance arrangement', 'name_ar' => 'تنسيق للمدخل', 'price' => 60.000]],
                 'inclusions' => [['en' => 'Up to 6 centerpieces', 'ar' => 'حتى 6 سنترات'], ['en' => 'Set-up and pick-up', 'ar' => 'التركيب والاستلام']],
@@ -399,7 +400,7 @@ class FiestaCatalogSeeder extends Seeder
                 'name' => 'Balloon Arch', 'name_ar' => 'قوس بالونات',
                 'description' => 'An organic balloon arch in your colour palette, installed at your venue.',
                 'description_ar' => 'قوس بالونات بألوان مناسبتك، يُركَّب في مكان الحفل.',
-                'price' => 95.000, 'pricing_method' => 'fixed', 'pricing_unit' => 'per arch', 'duration' => 90,
+                'price' => 95.000, 'pricing_method' => 'fixed',
                 'images' => ['1560128411-79892dd93bf8', '1602328790041-ee36d98e677c'],
                 'options' => [['key' => 'name_banner', 'name' => 'Name banner', 'name_ar' => 'بانر بالاسم', 'price' => 20.000]],
                 'inclusions' => [['en' => 'Up to 3 colours', 'ar' => 'حتى 3 ألوان'], ['en' => 'Installation', 'ar' => 'التركيب']],
@@ -410,7 +411,7 @@ class FiestaCatalogSeeder extends Seeder
                 'name' => 'Backdrop & Celebration Corner', 'name_ar' => 'خلفية وتجهيز ركن الاحتفال',
                 'description' => 'A styled backdrop with lighting, florals and seating for photos and the main moment.',
                 'description_ar' => 'خلفية منسقة مع إضاءة وورود وجلسة للصور واللحظة الرئيسية.',
-                'price' => 220.000, 'pricing_method' => 'fixed', 'pricing_unit' => 'per event', 'duration' => 150,
+                'price' => 220.000, 'pricing_method' => 'fixed',
                 'images' => ['1758810743028-6b8e150ec98f', '1653821355736-0c2598d0a63e'],
                 'options' => [['key' => 'neon_sign', 'name' => 'Custom neon sign', 'name_ar' => 'لافتة نيون بالاسم', 'price' => 45.000]],
                 'inclusions' => [['en' => 'Backdrop and lighting', 'ar' => 'خلفية وإضاءة'], ['en' => 'Set-up and pick-up', 'ar' => 'التركيب والاستلام']],
@@ -436,15 +437,13 @@ class FiestaCatalogSeeder extends Seeder
                 'description_ar' => $s['description_ar'],
                 'price' => $s['price'],
                 'pricing_method' => $s['pricing_method'],
-                'pricing_unit' => $s['pricing_unit'],
-                'duration_minutes' => $s['duration'],
-                'images' => array_map(fn ($id) => self::IMG.$id, $s['images']),
                 'options' => $s['options'],
                 'inclusions' => $s['inclusions'],
             ]);
             $service->is_active = true;
             $service->deleted_at = null;
             $service->save();
+            $this->seedImages($service, $s['images']);
 
             [$min, $max, $notice, $daily, $weekly] = $s['rule'];
             $rule = ServiceRule::withTrashed()->firstOrNew(['service_id' => $service->id]);
@@ -452,9 +451,8 @@ class FiestaCatalogSeeder extends Seeder
                 'min_quantity' => $min,
                 'max_quantity' => $max,
                 'advance_notice_days' => $notice,
-                'daily_limit' => $daily,
+                'daily_limit' => $daily ?? 4, // the old two slots × two bookings when no limit is given
                 'weekly_limit' => $weekly,
-                'weekly_slots' => $this->standardSlots(),
             ]);
             $rule->deleted_at = null;
             $rule->save();
@@ -467,16 +465,21 @@ class FiestaCatalogSeeder extends Seeder
         return $result;
     }
 
-    /** Saturday to Thursday: a morning and an evening slot, two bookings each. Friday is closed. */
-    private function standardSlots(): array
+    /**
+     * Sample photos as links in service_images (first = primary). A service whose provider has
+     * uploaded their own photos is left alone.
+     */
+    private function seedImages(Service $service, array $ids): void
     {
-        $slots = [];
-        foreach (['sat', 'sun', 'mon', 'tue', 'wed', 'thu'] as $day) {
-            $slots[] = ['day' => $day, 'start' => '10:00', 'end' => '14:00', 'capacity' => 2];
-            $slots[] = ['day' => $day, 'start' => '16:00', 'end' => '20:00', 'capacity' => 2];
+        $existing = ServiceImage::where('service_id', $service->id)->get();
+        if ($existing->contains(fn (ServiceImage $img) => $img->isStoredFile())) {
+            return;
         }
-
-        return $slots;
+        ServiceImage::where('service_id', $service->id)->delete();
+        foreach (array_values($ids) as $i => $id) {
+            ServiceImage::create(['service_id' => $service->id, 'path' => self::IMG.$id, 'is_primary' => $i === 0, 'sort_order' => $i]);
+        }
+        $service->unsetRelation('serviceImages');
     }
 
     /** The pivot has soft deletes and a unique (service_id, event_type_id), so rows are restored, not re-inserted. */
@@ -562,7 +565,7 @@ class FiestaCatalogSeeder extends Seeder
                 'choices' => [$group('style', 'Style', 'الأسلوب', [$opt('natural', 'Natural & candid', 'طبيعي وعفوي'), $opt('classic', 'Classic posed', 'كلاسيكي')])],
             ],
             'photo_package' => [
-                'specs' => ['session_duration' => $t('Full event, up to 4 hours', 'المناسبة كاملة حتى 4 ساعات'), 'edited_photos' => $t('150 edited photos + printed album', '150 صورة معدّلة مع ألبوم مطبوع'), 'delivery_time' => $t('10 days', '10 أيام')],
+                'specs' => ['session_duration' => $t('1 to 4 hours', 'من ساعة حتى 4 ساعات'), 'edited_photos' => $t('150 edited photos + printed album', '150 صورة معدّلة مع ألبوم مطبوع'), 'delivery_time' => $t('10 days', '10 أيام')],
                 'choices' => [],
             ],
             'photo_booth' => [
@@ -617,7 +620,7 @@ class FiestaCatalogSeeder extends Seeder
             if (! empty($provider->portfolio)) {
                 continue;
             }
-            $photos = Service::where('vendor_id', $provider->id)->pluck('images')->flatten()->filter()->unique()->values()->all();
+            $photos = Service::where('vendor_id', $provider->id)->get()->flatMap(fn (Service $s) => $s->images)->unique()->values()->all();
             $provider->forceFill(['portfolio' => $photos])->save();
         }
     }
@@ -646,7 +649,7 @@ class FiestaCatalogSeeder extends Seeder
                 'description' => 'Floral table styling, a full photo package and a dessert table for 30 guests.',
                 'description_ar' => 'تنسيق ورود للطاولات وباكج تصوير كامل وطاولة حلويات لـ 30 ضيف.',
                 'image' => '1469371670807-013ccf25f16a',
-                'items' => [['floral', 1], ['photo_package', 1], ['dessert_table', 30]],
+                'items' => [['floral', 1], ['photo_package', 4], ['dessert_table', 30]],
             ],
         ];
 
