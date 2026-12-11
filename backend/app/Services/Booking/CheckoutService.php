@@ -387,7 +387,7 @@ class CheckoutService
                 // (of the service, or of the provider's daily/weekly limit) are decided one after the other.
                 // Always provider first, then service: the same order everywhere avoids deadlocks.
                 User::whereKey($plan['vendor_id'])->lockForUpdate()->first();
-                $service = Service::with(['rule', 'vendor'])->whereKey($plan['service_id'])->lockForUpdate()->first();
+                $service = Service::with('vendor')->whereKey($plan['service_id'])->lockForUpdate()->first();
 
                 if ($service && $this->slotStillFree($service, $plan['event_date'], $plan['start_time'])) {
                     $order = $this->createOrder($attempt, $plan, Order::STATUS_ACTIVE);

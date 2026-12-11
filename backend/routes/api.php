@@ -95,9 +95,10 @@ Route::middleware(['auth:sanctum', 'vendor', 'throttle:public-api'])->prefix('ve
     Route::patch('services/{id}', [VendorServiceController::class, 'update'])->whereNumber('id');
     Route::patch('services/{id}/availability', [VendorAvailabilityController::class, 'updateService'])->whereNumber('id');
     Route::post('services/{id}/images', [VendorServiceImageController::class, 'store'])->whereNumber('id');
-    Route::post('services/{id}/images/{imageId}/replace', [VendorServiceImageController::class, 'replace'])->whereNumber(['id', 'imageId']);
-    Route::patch('services/{id}/images/{imageId}/primary', [VendorServiceImageController::class, 'primary'])->whereNumber(['id', 'imageId']);
-    Route::delete('services/{id}/images/{imageId}', [VendorServiceImageController::class, 'destroy'])->whereNumber(['id', 'imageId']);
+    // A photo is named by its stored path in the request body ({ path }).
+    Route::post('services/{id}/images/replace', [VendorServiceImageController::class, 'replace'])->whereNumber('id');
+    Route::patch('services/{id}/images/primary', [VendorServiceImageController::class, 'primary'])->whereNumber('id');
+    Route::delete('services/{id}/images', [VendorServiceImageController::class, 'destroy'])->whereNumber('id');
 
     Route::get('availability', [VendorAvailabilityController::class, 'index']);
     Route::patch('availability/limits', [VendorAvailabilityController::class, 'updateLimits']);

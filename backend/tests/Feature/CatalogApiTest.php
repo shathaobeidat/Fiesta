@@ -9,7 +9,6 @@ use App\Models\OrderItem;
 use App\Models\Package;
 use App\Models\PackageItem;
 use App\Models\Service;
-use App\Models\ServiceRule;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -102,14 +101,13 @@ class CatalogApiTest extends TestCase
         $service->is_active = $overrides['is_active'] ?? true;
         $service->save();
 
-        ServiceRule::create(array_merge([
-            'service_id' => $service->id,
+        $service->forceFill(array_merge([
             'min_quantity' => 15,
             'max_quantity' => 60,
             'advance_notice_days' => 3,
             'daily_limit' => 3,
             'weekly_limit' => 8,
-        ], $rule));
+        ], $rule))->save();
 
         return $service->fresh();
     }

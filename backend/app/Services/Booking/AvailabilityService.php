@@ -14,8 +14,7 @@ use Illuminate\Support\Collection;
  * Weekly times were removed (2026-12-11). Every day is open within Fiesta's working hours
  * (config fiesta.working_hours, the same for every provider), and the customer's event time is
  * the booking's start time. A date/time is bookable when ALL of these hold:
- *  1. the date respects the advance notice (in Amman time): the service's own, or the provider's
- *     "All services" notice, whichever is longer
+ *  1. the date respects the service's advance notice (in Amman time)
  *  2. the date is not blocked for the provider or the service: a one-time date, or a monthly
  *     rule for that day of the month (a rule for the 31st skips shorter months)
  *  3. the time is within the working hours
@@ -127,7 +126,6 @@ class AvailabilityService
 
     private function evaluateDay(Service $service, CarbonImmutable $date, array $context): array
     {
-        $rule = $service->rule;
         $dateKey = $date->toDateString();
         $hours = self::hours();
 
@@ -136,8 +134,8 @@ class AvailabilityService
         $weekEnd = $date->endOfWeek(CarbonImmutable::FRIDAY)->toDateString();
         $weekCount = $context['bookings']->filter(fn ($b) => $b->event_date >= $weekStart && $b->event_date <= $weekEnd)->count();
 
-        $dailyRemaining = $rule?->daily_limit !== null ? max(0, $rule->daily_limit - $dayBookings->count()) : null;
-        $weeklyRemaining = $rule?->weekly_limit !== null ? max(0, $rule->weekly_limit - $weekCount) : null;
+        $dailyRemaining = $service->daily_limit !== null ? max(0, $service->daily_limit - $dayBookings->count()) : null;
+        $weeklyRemaining = $service->weekly_limit !== null ? max(0, $service->weekly_limit - $weekCount) : null;
 
         // Provider-wide limits: every booked service of this provider counts.
         $vendor = $service->vendor;
@@ -184,10 +182,10 @@ class AvailabilityService
     /** Everything needed to evaluate a date range, loaded with a few queries. */
     private function context(Service $service, CarbonImmutable $from, CarbonImmutable $to): array
     {
-        $service->loadMissing(['rule', 'vendor']);
+        $service->loadMissing('vendor');
 
         $today = CarbonImmutable::now(config('fiesta.timezone'))->startOfDay();
-        $earliest = $today->addDays(max((int) ($service->rule?->advance_notice_days ?? 0), (int) ($service->vendor?->advance_notice_days ?? 0)));
+        $earliest = $today->addDays((int) ($service->advance_notice_days ?? 0));
 
         $blocked = self::blockedBetween($service->vendor_id, $service->id, $from, $to);
 

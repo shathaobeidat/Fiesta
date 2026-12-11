@@ -7,7 +7,6 @@ use App\Models\Category;
 use App\Models\EventType;
 use App\Models\PackageItem;
 use App\Models\Service;
-use App\Models\ServiceRule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -32,7 +31,7 @@ class ServiceController extends Controller
     public function index(Request $request): JsonResponse
     {
         $services = $request->user()->services()
-            ->with(['category', 'rule'])
+            ->with('category')
             ->orderByDesc('is_active')->orderBy('name')
             ->get();
         $packaged = $this->packagedPrices($services->pluck('id')->all());
@@ -59,17 +58,10 @@ class ServiceController extends Controller
         $service = DB::transaction(function () use ($request, $data) {
             $service = new Service(['vendor_id' => $request->user()->id]);
             $this->fill($service, $data);
+            // Booking rules live on the service: the quantities from the editor; notice 1 day, no caps.
+            $service->forceFill(['min_quantity' => $data['min_quantity'], 'max_quantity' => $data['max_quantity'], 'advance_notice_days' => 1]);
             $service->is_active = (bool) ($data['is_active'] ?? false);
             $service->save();
-
-            ServiceRule::create([
-                'service_id' => $service->id,
-                'min_quantity' => $data['min_quantity'],
-                'max_quantity' => $data['max_quantity'],
-                'advance_notice_days' => 1,
-                'daily_limit' => null,
-                'weekly_limit' => null,
-            ]);
             $this->syncEventTypes($service, $data['event_type_ids']);
 
             return $service;
@@ -93,16 +85,11 @@ class ServiceController extends Controller
             if (array_key_exists('is_active', $data)) {
                 $service->is_active = (bool) $data['is_active'];
             }
+            $service->forceFill([
+                'min_quantity' => $data['min_quantity'] ?? $service->min_quantity,
+                'max_quantity' => $data['max_quantity'] ?? $service->max_quantity,
+            ]);
             $service->save();
-
-            if (array_key_exists('min_quantity', $data) || array_key_exists('max_quantity', $data)) {
-                $rule = ServiceRule::firstOrNew(['service_id' => $service->id], [
-                    'advance_notice_days' => 1,
-                ]);
-                $rule->min_quantity = $data['min_quantity'] ?? $rule->min_quantity;
-                $rule->max_quantity = $data['max_quantity'] ?? $rule->max_quantity;
-                $rule->save();
-            }
             if (array_key_exists('event_type_ids', $data)) {
                 $this->syncEventTypes($service, $data['event_type_ids']);
             }
@@ -115,7 +102,7 @@ class ServiceController extends Controller
 
     private function owned(Request $request, int $id): Service
     {
-        return $request->user()->services()->with(['category', 'rule', 'eventTypes'])->findOrFail($id);
+        return $request->user()->services()->with(['category', 'eventTypes'])->findOrFail($id);
     }
 
     /** Validation. On create every editor field is required; on update only what is sent. */
@@ -161,8 +148,8 @@ class ServiceController extends Controller
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
-        $min = $data['min_quantity'] ?? $service?->rule?->min_quantity;
-        $max = $data['max_quantity'] ?? $service?->rule?->max_quantity;
+        $min = $data['min_quantity'] ?? $service?->min_quantity;
+        $max = $data['max_quantity'] ?? $service?->max_quantity;
         if ($min !== null && $max !== null && $max < $min) {
             throw ValidationException::withMessages(['max_quantity' => __('The maximum must be at least the minimum.')]);
         }
@@ -312,7 +299,7 @@ class ServiceController extends Controller
             'name_ar' => $s->name_ar,
             'price' => (string) $s->price,
             'pricing_method' => $s->pricing_method,
-            'image' => $s->images[0] ?? null,
+            'image' => $s->image_urls[0] ?? null,
             'category' => $s->category ? ['id' => $s->category->id, 'slug' => $s->category->slug, 'name' => $s->category->name, 'name_ar' => $s->category->name_ar] : null,
             'is_active' => (bool) $s->is_active,
             'visibility' => $this->visibility($s, $packaged),
@@ -321,21 +308,21 @@ class ServiceController extends Controller
 
     private function detail(Service $s): array
     {
-        $s->loadMissing(['category', 'rule', 'eventTypes']);
+        $s->loadMissing(['category', 'eventTypes']);
 
         return $this->summary($s, $this->packagedPrices([$s->id])) + [
             'category_id' => $s->category_id,
             'description' => $s->description,
             'description_ar' => $s->description_ar,
-            // Photos with their ids, primary first (managed through the images endpoints).
-            'images' => $s->serviceImages->map(fn ($img) => ['id' => $img->id, 'url' => $img->url(), 'is_primary' => (bool) $img->is_primary])->values(),
+            // Photos, primary first, each named by its stored path (managed through the images endpoints).
+            'images' => ServiceImageController::present($s),
             'options' => array_values($s->options ?? []),
             'inclusions' => array_values($s->inclusions ?? []),
             'specifications' => (object) ($s->specifications ?? []),
             'choice_groups' => array_values($s->choice_groups ?? []),
             'event_type_ids' => $s->eventTypes->where('is_active', true)->pluck('id')->values(),
-            'min_quantity' => $s->rule?->min_quantity ?? 1,
-            'max_quantity' => $s->rule?->max_quantity ?? 1,
+            'min_quantity' => $s->min_quantity ?? 1,
+            'max_quantity' => $s->max_quantity ?? 1,
         ];
     }
 

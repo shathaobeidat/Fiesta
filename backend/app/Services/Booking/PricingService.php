@@ -32,7 +32,7 @@ class PricingService
      */
     public function quote(Service $service, array $choices): array
     {
-        $service->loadMissing(['rule', 'vendor']);
+        $service->loadMissing('vendor');
 
         $units = $this->units($service, $choices);
         $unitFils = Money::toFils($service->price);
@@ -92,7 +92,7 @@ class PricingService
     public function quotePackageItem(PackageItem $item, ?string $deliveryArea, bool $chargeDelivery): array
     {
         $service = $item->service;
-        $service->loadMissing(['rule', 'vendor']);
+        $service->loadMissing('vendor');
 
         $originalFils = Money::toFils($item->original_price ?? $item->agreed_price);
         $agreedFils = Money::toFils($item->agreed_price);
@@ -145,7 +145,6 @@ class PricingService
 
     private function units(Service $service, array $choices): int
     {
-        $rule = $service->rule;
 
         [$field, $value, $label] = match ($service->pricing_method) {
             'per_item' => ['quantity', $choices['quantity'] ?? null, 'quantity'],
@@ -164,9 +163,9 @@ class PricingService
 
         $value = (int) $value;
 
-        if ($rule && ($value < $rule->min_quantity || $value > $rule->max_quantity)) {
+        if ($value < $service->min_quantity || $value > $service->max_quantity) {
             throw ValidationException::withMessages([
-                $field => __('The :label must be between :min and :max.', ['label' => __($label), 'min' => $rule->min_quantity, 'max' => $rule->max_quantity]),
+                $field => __('The :label must be between :min and :max.', ['label' => __($label), 'min' => $service->min_quantity, 'max' => $service->max_quantity]),
             ]);
         }
 

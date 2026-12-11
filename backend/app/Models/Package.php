@@ -24,7 +24,7 @@ class Package extends Model
     protected $fillable = [
         'type', 'created_by_user_id', 'customer_id', 'name', 'name_ar', 'description', 'description_ar',
         'image_url', 'event_type_id', 'event_date', 'guest_count', 'budget', 'level', 'price',
-        'available_dates', 'planner_details',
+        'planner_details',
     ];
 
     /** Stored image path → the address browsers load (older records may still hold a link). */
@@ -39,7 +39,6 @@ class Package extends Model
             'event_date' => 'date',
             'budget' => 'decimal:3',
             'price' => 'decimal:3',
-            'available_dates' => 'array',
             'planner_details' => 'array',
             'is_active' => 'boolean',
         ];

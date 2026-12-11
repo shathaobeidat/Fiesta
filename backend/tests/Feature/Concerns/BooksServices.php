@@ -7,7 +7,6 @@ use App\Models\Order;
 use App\Models\Package;
 use App\Models\PackageItem;
 use App\Models\Service;
-use App\Models\ServiceRule;
 use App\Models\User;
 use App\Services\Payments\StripeGateway;
 use Carbon\CarbonImmutable;
@@ -73,10 +72,10 @@ trait BooksServices
         $service->is_active = true;
         $service->save();
 
-        ServiceRule::create([
-            'service_id' => $service->id, 'min_quantity' => 1, 'max_quantity' => 5, 'advance_notice_days' => 1,
+        $service->forceFill([
+            'min_quantity' => 1, 'max_quantity' => 5, 'advance_notice_days' => 1,
             'daily_limit' => $dailyLimit, 'weekly_limit' => null,
-        ]);
+        ])->save();
 
         return $service;
     }

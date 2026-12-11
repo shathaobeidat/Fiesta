@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
-use App\Models\ServiceImage;
 use App\Services\Media\ImageStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -41,22 +40,20 @@ class ImportImageLinksTest extends TestCase
         ]);
 
         $service = $this->makeService();
-        $ok = ServiceImage::create(['service_id' => $service->id, 'path' => 'https://images.unsplash.com/photo-ok-1', 'is_primary' => true]);
-        $bad = ServiceImage::create(['service_id' => $service->id, 'path' => 'https://images.unsplash.com/photo-html-1', 'sort_order' => 1]);
-        $other = ServiceImage::create(['service_id' => $service->id, 'path' => 'https://example.com/photo.jpg', 'sort_order' => 2]);
+        $service->forceFill(['images' => ['https://images.unsplash.com/photo-ok-1', 'https://images.unsplash.com/photo-html-1', 'https://example.com/photo.jpg']])->save();
         $this->vendor->forceFill(['portfolio' => ['https://images.unsplash.com/photo-ok-1', 'https://images.unsplash.com/photo-ok-2']])->save();
         $this->category->forceFill(['image_url' => 'https://images.unsplash.com/photo-ok-3'])->save();
 
         $this->artisan('fiesta:import-image-links --dry-run')->assertSuccessful();
-        $this->assertSame('https://images.unsplash.com/photo-ok-1', $ok->fresh()->path); // dry run changes nothing
+        $this->assertSame('https://images.unsplash.com/photo-ok-1', $service->fresh()->imagePaths()[0]); // dry run changes nothing
 
         $this->artisan('fiesta:import-image-links')->assertSuccessful();
 
-        $path = $ok->fresh()->path;
+        [$path, $bad, $other] = $service->fresh()->imagePaths();
         $this->assertStringStartsWith("services/{$service->id}/", $path);
         Storage::disk('public')->assertExists($path);
-        $this->assertSame('https://images.unsplash.com/photo-html-1', $bad->fresh()->path); // not an image: kept as a link
-        $this->assertSame('https://example.com/photo.jpg', $other->fresh()->path);          // host not allowed: kept
+        $this->assertSame('https://images.unsplash.com/photo-html-1', $bad); // not an image: kept as a link
+        $this->assertSame('https://example.com/photo.jpg', $other);          // host not allowed: kept
 
         $portfolio = $this->vendor->fresh()->portfolio;
         $this->assertCount(2, $portfolio);

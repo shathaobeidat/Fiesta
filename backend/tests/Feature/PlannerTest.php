@@ -71,7 +71,7 @@ class PlannerTest extends TestCase
     {
         $service->eventTypes()->attach($this->birthday->id);
 
-        return $service->fresh(['rule']);
+        return $service->fresh();
     }
 
     private function filters(array $overrides = []): array

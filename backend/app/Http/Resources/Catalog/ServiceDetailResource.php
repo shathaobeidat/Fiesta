@@ -34,7 +34,7 @@ class ServiceDetailResource extends ServiceCardResource
         return array_merge(parent::toArray($request), [
             'description' => $this->description,
             'description_ar' => $this->description_ar,
-            'images' => $this->images, // photo addresses, primary first
+            'images' => $this->image_urls, // photo addresses, primary first
             'options' => collect($this->options ?? [])->map(fn ($o) => [
                 'key' => $o['key'],
                 'name' => $o['name'],
@@ -59,9 +59,9 @@ class ServiceDetailResource extends ServiceCardResource
             // Fixed and package prices are for the whole booking: never multiplied by a quantity.
             'quantity_based' => in_array($this->pricing_method, ['per_item', 'per_person', 'duration'], true),
             'booking_rules' => [
-                'min_quantity' => $this->rule?->min_quantity,
-                'max_quantity' => $this->rule?->max_quantity,
-                'advance_notice_days' => $this->rule?->advance_notice_days,
+                'min_quantity' => $this->min_quantity,
+                'max_quantity' => $this->max_quantity,
+                'advance_notice_days' => $this->advance_notice_days,
             ],
             'event_types' => EventTypeResource::collection($this->whenLoaded('eventTypes')),
             'provider' => [

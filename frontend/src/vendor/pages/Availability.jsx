@@ -311,12 +311,12 @@ function BlocksPanel({ data }) {
 
 /*
  * Booking rules (2026-12-11): one section with "Add rule". A rule targets one service (its advance
- * notice and its own daily/weekly limits) or All services (an advance notice for every service,
- * and daily/weekly limits that count all services together). Rules are listed, can be edited or
+ * notice and its own daily/weekly limits) or All services (daily/weekly limits that count all
+ * services together; the advance notice is set per service). Rules are listed, can be edited or
  * removed, and every save shows the paid bookings it affects first.
  */
 const hasServiceRule = (r) => r && ((r.advance_notice_days ?? 0) > 0 || r.daily_limit != null || r.weekly_limit != null)
-const hasAllRule = (l) => l.max_daily_bookings != null || l.max_weekly_bookings != null || (l.advance_notice_days ?? 0) > 0
+const hasAllRule = (l) => l.max_daily_bookings != null || l.max_weekly_bookings != null
 
 function RulesSection({ data }) {
   const { t, pick } = useI18n()
@@ -328,7 +328,7 @@ function RulesSection({ data }) {
   const [busy, setBusy] = useState(false)
 
   const rules = [
-    ...(hasAllRule(data.limits) ? [{ target: 'all', notice: data.limits.advance_notice_days, daily: data.limits.max_daily_bookings, weekly: data.limits.max_weekly_bookings }] : []),
+    ...(hasAllRule(data.limits) ? [{ target: 'all', daily: data.limits.max_daily_bookings, weekly: data.limits.max_weekly_bookings }] : []),
     ...data.services.filter((s) => hasServiceRule(s.rule)).map((s) => ({ target: s.id, service: s, notice: s.rule.advance_notice_days, daily: s.rule.daily_limit, weekly: s.rule.weekly_limit })),
   ]
   const taken = new Set(rules.map((r) => String(r.target)))
@@ -341,7 +341,7 @@ function RulesSection({ data }) {
     const done = () => { toast?.show(t('vendor.rules.saved')); setEditing(null) }
     if (form.target === 'all') {
       guard.save('patch', '/vendor/availability/limits', {
-        advance_notice_days: num(form.notice), max_daily_bookings: num(form.daily), max_weekly_bookings: num(form.weekly),
+        max_daily_bookings: num(form.daily), max_weekly_bookings: num(form.weekly),
       }, done, onError)
     } else {
       guard.save('patch', `/vendor/services/${form.target}/availability`, {
@@ -354,7 +354,7 @@ function RulesSection({ data }) {
     setBusy(true)
     try {
       if (removing.target === 'all') {
-        await api.patch('/vendor/availability/limits', { advance_notice_days: null, max_daily_bookings: null, max_weekly_bookings: null })
+        await api.patch('/vendor/availability/limits', { max_daily_bookings: null, max_weekly_bookings: null })
       } else {
         await api.patch(`/vendor/services/${removing.target}/availability`, { advance_notice_days: 0, daily_limit: null, weekly_limit: null })
       }
@@ -381,7 +381,7 @@ function RulesSection({ data }) {
                 {r.target === 'all' && <span className="vx-pill">{t('vendor.rules.combined')}</span>}
               </div>
               <dl className="vx-rule__facts">
-                <div><dt>{t('vendor.rules.notice')}</dt><dd>{value(r.notice, 'notice')}</dd></div>
+                {r.target !== 'all' && <div><dt>{t('vendor.rules.notice')}</dt><dd>{value(r.notice, 'notice')}</dd></div>}
                 <div><dt>{r.target === 'all' ? t('vendor.rules.dailyAll') : t('vendor.rules.daily')}</dt><dd>{value(r.daily, 'daily')}</dd></div>
                 <div><dt>{r.target === 'all' ? t('vendor.rules.weeklyAll') : t('vendor.rules.weekly')}</dt><dd>{value(r.weekly, 'weekly')}</dd></div>
               </dl>
@@ -443,7 +443,7 @@ function RuleForm({ editing, data, free, name, rule, busy, hidden, onSave, onClo
           </div>
         )}
         {!editing.isNew && <p className="vx-muted">{all ? t('vendor.rules.allHint') : t('vendor.rules.serviceHint')}</p>}
-        <NumberField id="vx-rule-notice" label={t('vendor.rules.notice')} hint={t('vendor.rules.noticeHint')} value={form.notice} onChange={(v) => setForm({ ...form, notice: v })} min={0} max={365} error={errors.notice} />
+        {!all && <NumberField id="vx-rule-notice" label={t('vendor.rules.notice')} hint={t('vendor.rules.noticeHint')} value={form.notice} onChange={(v) => setForm({ ...form, notice: v })} min={0} max={365} error={errors.notice} />}
         <NumberField id="vx-rule-daily" label={all ? t('vendor.rules.dailyAll') : t('vendor.rules.daily')} hint={t('vendor.availability.noLimit')} value={form.daily} onChange={(v) => setForm({ ...form, daily: v })} min={1} error={errors.daily} />
         <NumberField id="vx-rule-weekly" label={all ? t('vendor.rules.weeklyAll') : t('vendor.rules.weekly')} hint={t('vendor.availability.noLimit')} value={form.weekly} onChange={(v) => setForm({ ...form, weekly: v })} min={1} error={errors.weekly} />
         <div className="vx-confirm__actions">

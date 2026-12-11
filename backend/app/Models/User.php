@@ -43,7 +43,6 @@ class User extends Authenticatable
         'delivery_zones',
         'max_daily_bookings',
         'max_weekly_bookings',
-        'advance_notice_days',
         'portfolio',
     ];
 
@@ -63,8 +62,6 @@ class User extends Authenticatable
             // Provider-wide booking limits (NULL = no limit). Set by the provider.
             'max_daily_bookings' => 'integer',
             'max_weekly_bookings' => 'integer',
-            // Advance notice for every service ("All services" rule); the stricter of this and the service's wins.
-            'advance_notice_days' => 'integer',
             // Photos of past work: stored image paths (older sample data may hold links). Shown on the public profile.
             'portfolio' => 'array',
         ];

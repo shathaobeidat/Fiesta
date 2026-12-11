@@ -7,7 +7,6 @@ use App\Models\CheckoutAttempt;
 use App\Models\FinancialTransaction;
 use App\Models\Order;
 use App\Models\Service;
-use App\Models\ServiceRule;
 use App\Models\User;
 use App\Notifications\NewBookingForProvider;
 use App\Services\Booking\BookingLifecycle;
@@ -66,10 +65,10 @@ class BookingFlowTest extends TestCase
         $this->service->is_active = true;
         $this->service->save();
 
-        ServiceRule::create([
-            'service_id' => $this->service->id, 'min_quantity' => 15, 'max_quantity' => 60, 'advance_notice_days' => 3,
+        $this->service->forceFill([
+            'min_quantity' => 15, 'max_quantity' => 60, 'advance_notice_days' => 3,
             'daily_limit' => 1, 'weekly_limit' => 20, // one booking a day (it used to be one Saturday time)
-        ]);
+        ])->save();
     }
 
     protected function tearDown(): void

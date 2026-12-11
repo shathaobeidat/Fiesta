@@ -32,7 +32,7 @@ class PlannerCatalog
     public function candidates(array $filters, ?array $onlyCategories = null, bool $matchOccasion = true): array
     {
         $services = Service::bookable()
-            ->with(['category', 'vendor', 'rule'])
+            ->with(['category', 'vendor'])
             ->withAvg('reviews', 'rating')
             ->withCount('reviews')
             ->when($onlyCategories !== null, fn ($q) => $q->whereHas('category', fn ($c) => $c->whereIn('slug', $onlyCategories)))
@@ -76,8 +76,8 @@ class PlannerCatalog
      */
     public function quantity(Service $service, int $guests, ?int $requested = null): int
     {
-        $min = (int) ($service->rule?->min_quantity ?? 1);
-        $max = (int) ($service->rule?->max_quantity ?? max($min, 1));
+        $min = (int) ($service->min_quantity ?? 1);
+        $max = (int) ($service->max_quantity ?? max($min, 1));
         $clamp = fn (int $value) => max($min, min($max, $value));
 
         return match ($service->pricing_method) {
@@ -96,7 +96,7 @@ class PlannerCatalog
             throw ValidationException::withMessages(['items' => __('Each service can be added only once.')]);
         }
 
-        $services = Service::bookable()->with(['category', 'vendor', 'rule'])->withAvg('reviews', 'rating')->withCount('reviews')
+        $services = Service::bookable()->with(['category', 'vendor'])->withAvg('reviews', 'rating')->withCount('reviews')
             ->whereIn('id', $ids)->get()->keyBy('id');
 
         return array_map(function ($item) use ($services, $guests) {

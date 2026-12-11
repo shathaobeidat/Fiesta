@@ -25,7 +25,7 @@ class CartService
     /** Returns [service, quote, slot|null] or throws a validation error the customer can read. */
     public function validateLine(int $serviceId, array $choices): array
     {
-        $service = Service::bookable()->with(['rule', 'vendor'])->find($serviceId);
+        $service = Service::bookable()->with('vendor')->find($serviceId);
         if (! $service) {
             throw ValidationException::withMessages(['service_id' => __('This service is no longer available.')]);
         }
@@ -91,7 +91,7 @@ class CartService
             return [$customer->cartItems()->create($fields + ['item_type' => 'service', 'service_id' => $data['service_id']]), false];
         }
 
-        $service = Service::with('rule')->findOrFail($data['service_id']);
+        $service = Service::findOrFail($data['service_id']);
         $merged = match ($service->pricing_method) {
             'per_person' => ['guest_count' => (int) $existing->guest_count + (int) ($fields['guest_count'] ?? 0)],
             'per_item', 'duration' => ['quantity' => (int) $existing->quantity + (int) ($fields['quantity'] ?? 1)],

@@ -44,8 +44,16 @@ class ImportImageLinks extends Command
     {
         $dry = (bool) $this->option('dry-run');
 
-        foreach (DB::table('service_images')->where('path', 'like', 'http%')->get(['id', 'service_id', 'path']) as $row) {
-            $this->replace($dry, $row->path, "services/{$row->service_id}", fn ($p) => DB::table('service_images')->where('id', $row->id)->update(['path' => $p]));
+        foreach (DB::table('services')->where('images', 'like', '%http%')->get(['id', 'images']) as $row) {
+            $list = json_decode((string) $row->images, true) ?: [];
+            foreach ($list as $i => $item) {
+                $this->replace($dry, $item, "services/{$row->id}", function ($p) use (&$list, $i) {
+                    $list[$i] = $p;
+                });
+            }
+            if (! $dry) {
+                DB::table('services')->where('id', $row->id)->update(['images' => json_encode(array_values($list))]);
+            }
         }
         foreach (['categories', 'packages'] as $table) {
             foreach (DB::table($table)->where('image_url', 'like', 'http%')->get(['id', 'image_url']) as $row) {

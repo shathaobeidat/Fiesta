@@ -6,9 +6,8 @@ use App\Models\Category;
 use App\Models\EventType;
 use App\Models\Order;
 use App\Models\Service;
-use App\Models\ServiceImage;
-use App\Models\ServiceRule;
 use App\Models\User;
+use App\Services\Media\ImageStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -32,7 +31,7 @@ class ServiceMediaAndPricingTest extends TestCase
     {
         parent::setUp();
         $this->setUpBooking();
-        Storage::fake(ServiceImage::DISK);
+        Storage::fake(ImageStore::DISK);
         $this->rival = $this->makeUser('vendor', ['business_name' => 'Rival Sweets']);
         $this->cake = $this->makeService(null, 'Celebration Cake');
     }
@@ -57,7 +56,12 @@ class ServiceMediaAndPricingTest extends TestCase
         return $this->actingAs($as ?? $this->vendor)->post("/api/vendor/services/{$service->id}/images", ['images' => $files], ['Accept' => 'application/json']);
     }
 
-    // ---- Photos --------------------------------------------------------------------
+    // ---- Photos (services.images: stored paths, the first is primary) ---------------
+
+    private function paths(): array
+    {
+        return $this->cake->fresh()->imagePaths();
+    }
 
     public function test_a_provider_uploads_photos_with_unique_names_and_the_first_becomes_primary(): void
     {
@@ -66,23 +70,21 @@ class ServiceMediaAndPricingTest extends TestCase
             ->assertJsonPath('data.0.is_primary', true)
             ->assertJsonPath('data.1.is_primary', false);
 
-        $images = ServiceImage::where('service_id', $this->cake->id)->orderBy('sort_order')->get();
-        $this->assertCount(2, $images);
-        foreach ($images as $img) {
-            $this->assertStringStartsWith("services/{$this->cake->id}/", $img->path);
-            $this->assertStringNotContainsString('cake', basename($img->path)); // never the uploaded name
-            Storage::disk('public')->assertExists($img->path);
-            $this->assertNotNull($img->mime_type);
-            $this->assertGreaterThan(0, $img->size);
+        $paths = $this->paths();
+        $this->assertCount(2, $paths);
+        foreach ($paths as $p) {
+            $this->assertStringStartsWith("services/{$this->cake->id}/", $p);
+            $this->assertStringNotContainsString('cake', basename($p)); // never the uploaded name
+            Storage::disk('public')->assertExists($p);
         }
-        $this->assertSame('cake.jpg', $images[0]->original_name);
-        $this->assertSame('/storage/'.$images[0]->path, $res->json('data.0.url'));
+        $this->assertSame($paths[0], $res->json('data.0.path'));
+        $this->assertSame('/storage/'.$paths[0], $res->json('data.0.url'));
 
         // The public site shows the uploaded photos, primary first.
         $this->getJson("/api/services/{$this->cake->id}")->assertOk()
-            ->assertJsonPath('data.images.0', '/storage/'.$images[0]->path)
+            ->assertJsonPath('data.images.0', '/storage/'.$paths[0])
             ->assertJsonCount(2, 'data.images');
-        $this->getJson('/api/services')->assertOk()->assertJsonPath('data.0.image', '/storage/'.$images[0]->path);
+        $this->getJson('/api/services')->assertOk()->assertJsonPath('data.0.image', '/storage/'.$paths[0]);
     }
 
     public function test_photos_are_validated_by_type_size_and_count(): void
@@ -99,55 +101,60 @@ class ServiceMediaAndPricingTest extends TestCase
         $this->upload($this->cake, array_map(fn ($i) => $this->img("p{$i}.jpg"), range(1, 9)))->assertCreated();
         $this->upload($this->cake, [$this->img('a.jpg'), $this->img('b.jpg')])
             ->assertUnprocessable()->assertJsonValidationErrors('images');
-        $this->assertSame(9, ServiceImage::where('service_id', $this->cake->id)->count());
+        $this->assertCount(9, $this->paths());
         $this->assertCount(9, Storage::disk('public')->allFiles("services/{$this->cake->id}"));
     }
 
-    public function test_primary_replace_and_remove_keep_files_and_rows_in_step(): void
+    public function test_primary_replace_and_remove_keep_files_and_list_in_step(): void
     {
         $this->upload($this->cake, [$this->img('a.jpg'), $this->img('b.jpg'), $this->img('c.jpg')])->assertCreated();
-        [$a, $b, $c] = ServiceImage::where('service_id', $this->cake->id)->orderBy('sort_order')->get()->all();
+        [$a, $b, $c] = $this->paths();
         $base = "/api/vendor/services/{$this->cake->id}/images";
 
-        // Choose another primary photo: only one is primary, and it leads everywhere.
-        $this->actingAs($this->vendor)->patchJson("{$base}/{$b->id}/primary")->assertOk()
-            ->assertJsonPath('data.0.id', $b->id)->assertJsonPath('data.0.is_primary', true);
-        $this->assertSame(1, ServiceImage::where('service_id', $this->cake->id)->where('is_primary', true)->count());
-        $this->getJson("/api/services/{$this->cake->id}")->assertJsonPath('data.images.0', '/storage/'.$b->path);
+        // Choose another primary photo: it moves to the front and leads everywhere.
+        $this->actingAs($this->vendor)->patchJson("{$base}/primary", ['path' => $b])->assertOk()
+            ->assertJsonPath('data.0.path', $b)->assertJsonPath('data.0.is_primary', true)->assertJsonPath('data.1.is_primary', false);
+        $this->assertSame([$b, $a, $c], $this->paths());
+        $this->getJson("/api/services/{$this->cake->id}")->assertJsonPath('data.images.0', '/storage/'.$b);
 
-        // Replace keeps the place and the primary flag; the old file is deleted.
-        $this->actingAs($this->vendor)->post("{$base}/{$b->id}/replace", ['image' => $this->img('new.webp')], ['Accept' => 'application/json'])->assertOk();
-        $fresh = $b->fresh();
-        $this->assertNotSame($b->path, $fresh->path);
-        $this->assertTrue($fresh->is_primary);
-        Storage::disk('public')->assertMissing($b->path);
-        Storage::disk('public')->assertExists($fresh->path);
+        // Replace keeps the place (still primary); the old file is deleted.
+        $this->actingAs($this->vendor)->post("{$base}/replace", ['path' => $b, 'image' => $this->img('new.webp')], ['Accept' => 'application/json'])->assertOk();
+        $new = $this->paths()[0];
+        $this->assertNotSame($b, $new);
+        $this->assertSame([$new, $a, $c], $this->paths());
+        Storage::disk('public')->assertMissing($b);
+        Storage::disk('public')->assertExists($new);
 
-        // Removing the primary photo deletes its file and promotes the next one.
-        $this->actingAs($this->vendor)->deleteJson("{$base}/{$b->id}")->assertOk()->assertJsonCount(2, 'data')
-            ->assertJsonPath('data.0.id', $a->id)->assertJsonPath('data.0.is_primary', true);
-        Storage::disk('public')->assertMissing($fresh->path);
-        $this->assertDatabaseMissing('service_images', ['id' => $b->id]);
-        Storage::disk('public')->assertExists($c->path);
+        // Removing the primary photo deletes its file and the next one becomes primary.
+        $this->actingAs($this->vendor)->deleteJson($base, ['path' => $new])->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.path', $a)->assertJsonPath('data.0.is_primary', true);
+        Storage::disk('public')->assertMissing($new);
+        $this->assertSame([$a, $c], $this->paths());
+        Storage::disk('public')->assertExists($c);
+
+        // A path that isn't one of this service's photos is refused (the old one, or made up).
+        $this->actingAs($this->vendor)->deleteJson($base, ['path' => $b])->assertNotFound();
+        $this->actingAs($this->vendor)->patchJson("{$base}/primary", ['path' => 'services/999/x.jpg'])->assertNotFound();
+        $this->actingAs($this->vendor)->deleteJson($base, [])->assertUnprocessable()->assertJsonValidationErrors('path');
     }
 
     public function test_only_the_owner_can_manage_a_services_photos(): void
     {
         $this->upload($this->cake, [$this->img('a.jpg')])->assertCreated();
-        $image = ServiceImage::where('service_id', $this->cake->id)->sole();
+        [$path] = $this->paths();
         $base = "/api/vendor/services/{$this->cake->id}/images";
 
         $this->upload($this->cake, [$this->img('x.jpg')], $this->rival)->assertNotFound();
-        $this->actingAs($this->rival)->deleteJson("{$base}/{$image->id}")->assertNotFound();
-        $this->actingAs($this->rival)->patchJson("{$base}/{$image->id}/primary")->assertNotFound();
-        $this->actingAs($this->makeUser('customer'))->deleteJson("{$base}/{$image->id}")->assertForbidden();
+        $this->actingAs($this->rival)->deleteJson($base, ['path' => $path])->assertNotFound();
+        $this->actingAs($this->rival)->patchJson("{$base}/primary", ['path' => $path])->assertNotFound();
+        $this->actingAs($this->makeUser('customer'))->deleteJson($base, ['path' => $path])->assertForbidden();
 
         // A photo of another service cannot be reached through one's own service either.
         $own = $this->makeService(null, 'Second Cake');
-        $this->actingAs($this->vendor)->deleteJson("/api/vendor/services/{$own->id}/images/{$image->id}")->assertNotFound();
+        $this->actingAs($this->vendor)->deleteJson("/api/vendor/services/{$own->id}/images", ['path' => $path])->assertNotFound();
 
-        Storage::disk('public')->assertExists($image->path);
-        $this->assertDatabaseHas('service_images', ['id' => $image->id]);
+        Storage::disk('public')->assertExists($path);
+        $this->assertSame([$path], $this->paths());
     }
 
     // ---- Delivery -------------------------------------------------------------------
@@ -181,10 +188,10 @@ class ServiceMediaAndPricingTest extends TestCase
         $service = new Service(['vendor_id' => $this->vendor->id, 'category_id' => $category->id, 'name' => 'Celebration Photo Package', 'price' => $rate, 'pricing_method' => 'duration']);
         $service->is_active = true;
         $service->save();
-        ServiceRule::create([
-            'service_id' => $service->id, 'min_quantity' => 1, 'max_quantity' => $max, 'advance_notice_days' => 1,
+        $service->forceFill([
+            'min_quantity' => 1, 'max_quantity' => $max, 'advance_notice_days' => 1,
             'daily_limit' => 2,
-        ]);
+        ])->save();
 
         return $service;
     }
@@ -255,7 +262,7 @@ class ServiceMediaAndPricingTest extends TestCase
         $this->assertArrayNotHasKey('pricing_unit', $res->json('data'));
         $this->assertArrayNotHasKey('duration_minutes', $res->json('data'));
         $this->assertSame([], $res->json('data.images')); // photo links are no longer accepted
-        $this->assertSame(0, ServiceImage::count());
+        $this->assertSame([], Service::find($res->json('data.id'))->imagePaths());
         $this->assertArrayNotHasKey('pricing_unit', $this->getJson('/api/services')->json('data.0'));
     }
 }

@@ -28,7 +28,7 @@ class BookingResource extends JsonResource
                 'id' => $item->service_id,
                 'name' => $item->service_name_snapshot,
                 'name_ar' => $item->service?->name_ar,
-                'image' => $item->service?->images[0] ?? null,
+                'image' => $item->service?->image_urls[0] ?? null,
                 'pricing_method' => $item->pricing_method_snapshot,
             ] : null,
             // Set when this booking came from a package (its bookings share the checkout group and package id).

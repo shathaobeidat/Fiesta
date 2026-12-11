@@ -4,59 +4,52 @@ namespace App\Http\Controllers\Api\Vendor;
 
 use App\Http\Controllers\Controller;
 use App\Models\Service;
-use App\Models\ServiceImage;
 use App\Services\Media\ImageStore;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Photos of the provider's own services.
- *  - Files go to the public disk under services/{service id}/ with a random unique name
- *    (never the uploaded name), so they can't clash or overwrite each other.
- *  - JPG, PNG or WebP, up to 5 MB each, at most ServiceController::MAX_IMAGES per service.
- *  - Ownership comes from the signed-in provider: another provider's service or photo is a 404.
- *  - Removing a photo deletes its file; if it was the primary photo, the next one becomes primary.
+ * Photos of the provider's own services (2026-12-11).
+ *  - services.images is a JSON list of stored paths; the first one is the primary photo.
+ *  - Files go to the public disk under services/{service id}/ with a random unique name.
+ *  - A photo is named by its path in the request ({ path }), never by its position, so two open
+ *    tabs can't change the wrong photo. A path that isn't in this service's list is a 404.
+ *  - Every change locks the service row, so two uploads at once can't overwrite each other.
+ *  - Ownership comes from the signed-in provider: another provider's service is a 404.
+ *  - Removing or replacing deletes the old file unless something else still uses it.
  */
 class ServiceImageController extends Controller
 {
     public const MAX_KB = ImageStore::MAX_KB;
     public const MIMES = ImageStore::MIMES;
 
-    /** POST /api/vendor/services/{id}/images  (multipart: images[]) */
+    /** POST /api/vendor/services/{id}/images  (multipart: images[]) — added at the end. */
     public function store(Request $request, int $id): JsonResponse
     {
-        $service = $this->owned($request, $id);
+        $this->owned($request, $id);
         $request->validate([
             'images' => ['required', 'array', 'min:1', 'max:'.ServiceController::MAX_IMAGES],
             'images.*' => ImageStore::rules(),
         ]);
-
         $files = $request->file('images');
-        $room = ServiceController::MAX_IMAGES - $service->serviceImages()->count();
-        if (count($files) > $room) {
-            throw ValidationException::withMessages(['images' => __('A service can have up to :n photos. You can add :left more.', ['n' => ServiceController::MAX_IMAGES, 'left' => max(0, $room)])]);
-        }
 
         $stored = [];
         try {
-            DB::transaction(function () use ($service, $files, &$stored) {
-                $hasPrimary = $service->serviceImages()->where('is_primary', true)->exists();
-                $order = (int) $service->serviceImages()->max('sort_order');
-                foreach ($files as $i => $file) {
-                    $path = $this->put($service, $file);
-                    $stored[] = $path;
-                    $service->serviceImages()->create([
-                        'path' => $path,
-                        'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),
-                        'mime_type' => $file->getMimeType(),
-                        'size' => $file->getSize(),
-                        'is_primary' => ! $hasPrimary && $i === 0,
-                        'sort_order' => $order + $i + 1,
-                    ]);
+            $service = DB::transaction(function () use ($id, $files, &$stored) {
+                $service = Service::lockForUpdate()->findOrFail($id);
+                $current = $service->imagePaths();
+                $room = ServiceController::MAX_IMAGES - count($current);
+                if (count($files) > $room) {
+                    throw ValidationException::withMessages(['images' => __('A service can have up to :n photos. You can add :left more.', ['n' => ServiceController::MAX_IMAGES, 'left' => max(0, $room)])]);
                 }
+                foreach ($files as $file) {
+                    $stored[] = ImageStore::store($file, 'services/'.$service->id);
+                }
+                $service->forceFill(['images' => array_merge($current, $stored)])->save();
+
+                return $service;
             });
         } catch (\Throwable $e) {
             foreach ($stored as $path) {
@@ -68,80 +61,88 @@ class ServiceImageController extends Controller
         return $this->list($service, 201);
     }
 
-    /** POST /api/vendor/services/{id}/images/{imageId}/replace  (multipart: image) — keeps the place and primary flag. */
-    public function replace(Request $request, int $id, int $imageId): JsonResponse
+    /** POST /api/vendor/services/{id}/images/replace  (multipart: path, image) — keeps the place. */
+    public function replace(Request $request, int $id): JsonResponse
     {
-        $service = $this->owned($request, $id);
-        $image = $this->image($service, $imageId);
-        $request->validate(['image' => ImageStore::rules()]);
+        $this->owned($request, $id);
+        $request->validate(['path' => ['required', 'string', 'max:1000'], 'image' => ImageStore::rules()]);
+        $old = $request->string('path')->toString();
 
-        $file = $request->file('image');
-        $old = $image->isStoredFile() ? $image->path : null;
-        $path = $this->put($service, $file);
-        $image->update([
-            'path' => $path,
-            'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),
-            'mime_type' => $file->getMimeType(),
-            'size' => $file->getSize(),
-        ]);
+        $new = null;
+        try {
+            $service = DB::transaction(function () use ($request, $id, $old, &$new) {
+                $service = Service::lockForUpdate()->findOrFail($id);
+                $list = $service->imagePaths();
+                $index = array_search($old, $list, true);
+                abort_if($index === false, 404);
+                $new = ImageStore::store($request->file('image'), 'services/'.$service->id);
+                $list[$index] = $new;
+                $service->forceFill(['images' => $list])->save();
+
+                return $service;
+            });
+        } catch (\Throwable $e) {
+            if ($new) {
+                ImageStore::disk()->delete($new);
+            }
+            throw $e;
+        }
         ImageStore::deleteIfUnused($old);
 
         return $this->list($service);
     }
 
-    /** PATCH /api/vendor/services/{id}/images/{imageId}/primary */
-    public function primary(Request $request, int $id, int $imageId): JsonResponse
+    /** PATCH /api/vendor/services/{id}/images/primary { path } — moves it to the front. */
+    public function primary(Request $request, int $id): JsonResponse
     {
-        $service = $this->owned($request, $id);
-        $image = $this->image($service, $imageId);
-        DB::transaction(function () use ($service, $image) {
-            $service->serviceImages()->whereKeyNot($image->id)->update(['is_primary' => false]);
-            $image->update(['is_primary' => true]);
+        $this->owned($request, $id);
+        $path = $request->validate(['path' => ['required', 'string', 'max:1000']])['path'];
+
+        $service = DB::transaction(function () use ($id, $path) {
+            $service = Service::lockForUpdate()->findOrFail($id);
+            $list = $service->imagePaths();
+            abort_unless(in_array($path, $list, true), 404);
+            $service->forceFill(['images' => array_values(array_merge([$path], array_diff($list, [$path])))])->save();
+
+            return $service;
         });
 
         return $this->list($service);
     }
 
-    /** DELETE /api/vendor/services/{id}/images/{imageId} */
-    public function destroy(Request $request, int $id, int $imageId): JsonResponse
+    /** DELETE /api/vendor/services/{id}/images { path } — the next photo becomes primary. */
+    public function destroy(Request $request, int $id): JsonResponse
     {
-        $service = $this->owned($request, $id);
-        $image = $this->image($service, $imageId);
-        $wasPrimary = $image->is_primary;
+        $this->owned($request, $id);
+        $path = $request->validate(['path' => ['required', 'string', 'max:1000']])['path'];
 
-        DB::transaction(function () use ($service, $image, $wasPrimary) {
-            $image->delete();
-            if ($wasPrimary) {
-                $service->serviceImages()->orderBy('sort_order')->orderBy('id')->first()?->update(['is_primary' => true]);
-            }
+        $service = DB::transaction(function () use ($id, $path) {
+            $service = Service::lockForUpdate()->findOrFail($id);
+            $list = $service->imagePaths();
+            abort_unless(in_array($path, $list, true), 404);
+            $service->forceFill(['images' => array_values(array_diff($list, [$path]))])->save();
+
+            return $service;
         });
-        $image->deleteFile(); // after the row is gone, so a failed delete never leaves a broken row
+        ImageStore::deleteIfUnused($path); // after the record no longer points to it
 
         return $this->list($service);
     }
 
-    private function owned(Request $request, int $id): Service
+    /** The photos as the editor reads them: path (the photo's name in requests), address, primary flag. */
+    public static function present(Service $service): array
     {
-        return $request->user()->services()->findOrFail($id);
+        return array_map(fn (string $p, int $i) => ['path' => $p, 'url' => ImageStore::url($p), 'is_primary' => $i === 0],
+            $service->imagePaths(), array_keys($service->imagePaths()));
     }
 
-    private function image(Service $service, int $imageId): ServiceImage
+    private function owned(Request $request, int $id): void
     {
-        return $service->serviceImages()->whereKey($imageId)->firstOrFail();
-    }
-
-    /** Stores the file under a random name (hashName) with the extension from its real type. */
-    private function put(Service $service, UploadedFile $file): string
-    {
-        return ImageStore::store($file, 'services/'.$service->id);
+        abort_unless($request->user()->services()->whereKey($id)->exists(), 404);
     }
 
     private function list(Service $service, int $status = 200): JsonResponse
     {
-        $images = $service->serviceImages()->get();
-
-        return response()->json(['data' => $images->map(fn (ServiceImage $img) => [
-            'id' => $img->id, 'url' => $img->url(), 'is_primary' => (bool) $img->is_primary,
-        ])->values()], $status);
+        return response()->json(['data' => self::present($service)], $status);
     }
 }

@@ -54,7 +54,7 @@ class ServiceController extends Controller
                 'id' => $s->id,
                 'name' => $s->name,
                 'name_ar' => $s->name_ar,
-                'image' => $s->images[0] ?? null,
+                'image' => $s->image_urls[0] ?? null,
                 'price' => (string) $s->price,
                 'pricing_method' => $s->pricing_method,
                 'is_active' => (bool) $s->is_active,

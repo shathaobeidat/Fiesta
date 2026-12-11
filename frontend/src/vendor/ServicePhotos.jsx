@@ -11,7 +11,7 @@ import { ConfirmDialog, thumb } from './vendorUi.jsx'
  *  - Choose photos → previews appear first (nothing is sent yet) → Upload.
  *    For a new service the chosen photos are uploaded right after the service is created
  *    (the editor calls uploadPending with the new id).
- *  - Each saved photo: Make primary, Replace (keeps its place), Remove (confirmed).
+ *  - Each saved photo (named by its stored path): Make primary, Replace (keeps its place), Remove (confirmed).
  *  - The browser checks type, size and count first; the server checks everything again.
  */
 
@@ -27,7 +27,7 @@ export default function ServicePhotos({ serviceId, images, onChange, pending, se
   const pick = useRef(null)
   const replaceInput = useRef(null)
   const [replacing, setReplacing] = useState(null)
-  const [busy, setBusy] = useState(null) // 'upload' | image id
+  const [busy, setBusy] = useState(null) // 'upload' | the photo's path
   const [errors, setErrors] = useState([])
   const [removing, setRemoving] = useState(null)
   const mb = Math.round(maxKb / 1024)
@@ -93,12 +93,13 @@ export default function ServicePhotos({ serviceId, images, onChange, pending, se
     }
     const body = new FormData()
     body.append('image', file)
-    run(replacing, () => api.post(`/vendor/services/${serviceId}/images/${replacing}/replace`, body), t('vendor.editor.photos.replaced'))
+    body.append('path', replacing)
+    run(replacing, () => api.post(`/vendor/services/${serviceId}/images/replace`, body), t('vendor.editor.photos.replaced'))
   }
 
   const remove = async () => {
-    const id = removing
-    if (await run(id, () => api.delete(`/vendor/services/${serviceId}/images/${id}`), t('vendor.editor.photos.removed'))) setRemoving(null)
+    const path = removing
+    if (await run(path, () => api.delete(`/vendor/services/${serviceId}/images`, { data: { path } }), t('vendor.editor.photos.removed'))) setRemoving(null)
   }
 
   return (
@@ -108,20 +109,20 @@ export default function ServicePhotos({ serviceId, images, onChange, pending, se
       {images.length > 0 ? (
         <ul className="vx-photos__grid">
           {images.map((img, i) => (
-            <li key={img.id} className={`vx-photo${img.is_primary ? ' is-primary' : ''}`} aria-busy={busy === img.id || undefined}>
+            <li key={img.path} className={`vx-photo${img.is_primary ? ' is-primary' : ''}`} aria-busy={busy === img.path || undefined}>
               <img src={thumb(img.url, 320)} alt={t('vendor.editor.photos.alt', { n: i + 1 })} loading="lazy" />
               {img.is_primary && <span className="vx-photo__badge">{t('vendor.editor.photos.primary')}</span>}
               <div className="vx-photo__actions">
                 {!img.is_primary && (
                   <button type="button" className="vx-link" disabled={Boolean(busy)}
-                    onClick={() => run(img.id, () => api.patch(`/vendor/services/${serviceId}/images/${img.id}/primary`), t('vendor.editor.photos.primarySet'))}>
+                    onClick={() => run(img.path, () => api.patch(`/vendor/services/${serviceId}/images/primary`, { path: img.path }), t('vendor.editor.photos.primarySet'))}>
                     {t('vendor.editor.photos.makePrimary')}
                   </button>
                 )}
-                <button type="button" className="vx-link" disabled={Boolean(busy)} onClick={() => { setReplacing(img.id); replaceInput.current?.click() }}>
+                <button type="button" className="vx-link" disabled={Boolean(busy)} onClick={() => { setReplacing(img.path); replaceInput.current?.click() }}>
                   {t('vendor.editor.photos.replace')}
                 </button>
-                <button type="button" className="vx-link vx-link--danger" disabled={Boolean(busy)} onClick={() => setRemoving(img.id)}>
+                <button type="button" className="vx-link vx-link--danger" disabled={Boolean(busy)} onClick={() => setRemoving(img.path)}>
                   {t('vendor.editor.remove')}
                 </button>
               </div>

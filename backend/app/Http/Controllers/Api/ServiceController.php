@@ -83,7 +83,7 @@ class ServiceController extends Controller
     {
         $service = Service::bookable()
             ->with([
-                'category', 'vendor', 'rule',
+                'category', 'vendor',
                 // Only occasions still offered on the site (a hidden occasion is not listed as "Suitable for").
                 'eventTypes' => fn ($q) => $q->where('is_active', true),
                 'reviews' => fn ($q) => $q->with('customer')->latest()->limit(10),
@@ -99,7 +99,7 @@ class ServiceController extends Controller
     public function availability(Request $request, int $id, AvailabilityService $availability): JsonResponse
     {
         $data = $request->validate(['date' => ['required', 'date_format:Y-m-d']]);
-        $service = Service::bookable()->with('rule')->findOrFail($id);
+        $service = Service::bookable()->findOrFail($id);
 
         return response()->json(['data' => $availability->forDate(
             $service,
@@ -111,7 +111,7 @@ class ServiceController extends Controller
     public function availabilityMonth(Request $request, int $id, AvailabilityService $availability): JsonResponse
     {
         $data = $request->validate(['month' => ['required', 'date_format:Y-m']]);
-        $service = Service::bookable()->with('rule')->findOrFail($id);
+        $service = Service::bookable()->findOrFail($id);
 
         return response()->json(['data' => $availability->forMonth(
             $service,
@@ -133,7 +133,7 @@ class ServiceController extends Controller
             'service_ids.*' => ['integer', 'distinct'],
         ]);
         $month = CarbonImmutable::createFromFormat('Y-m-d', $data['month'].'-01', config('fiesta.timezone'));
-        $services = Service::bookable()->with(['rule', 'vendor'])->whereIn('id', $data['service_ids'])->get();
+        $services = Service::bookable()->with('vendor')->whereIn('id', $data['service_ids'])->get();
 
         $days = [];
         foreach ($services as $service) {
@@ -152,7 +152,7 @@ class ServiceController extends Controller
     /** POST /api/services/{id}/quote — server-side price for the customer's choices. */
     public function quote(QuoteRequest $request, int $id, PricingService $pricing): JsonResponse
     {
-        $service = Service::bookable()->with(['rule', 'vendor'])->findOrFail($id);
+        $service = Service::bookable()->with('vendor')->findOrFail($id);
 
         return response()->json(['data' => $pricing->quote($service, $request->validated())]);
     }

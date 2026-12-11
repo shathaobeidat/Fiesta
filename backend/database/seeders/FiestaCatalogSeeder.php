@@ -7,8 +7,7 @@ use App\Models\EventType;
 use App\Models\Package;
 use App\Models\PackageItem;
 use App\Models\Service;
-use App\Models\ServiceImage;
-use App\Models\ServiceRule;
+use App\Services\Media\ImageStore;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -445,17 +444,15 @@ class FiestaCatalogSeeder extends Seeder
             $service->save();
             $this->seedImages($service, $s['images']);
 
+            // Booking rules live on the service.
             [$min, $max, $notice, $daily, $weekly] = $s['rule'];
-            $rule = ServiceRule::withTrashed()->firstOrNew(['service_id' => $service->id]);
-            $rule->fill([
+            $service->forceFill([
                 'min_quantity' => $min,
                 'max_quantity' => $max,
                 'advance_notice_days' => $notice,
                 'daily_limit' => $daily ?? 4, // the old two slots × two bookings when no limit is given
                 'weekly_limit' => $weekly,
-            ]);
-            $rule->deleted_at = null;
-            $rule->save();
+            ])->save();
 
             $this->linkEventTypes($service, array_map(fn ($slug) => $e[$slug]->id, $s['events']));
 
@@ -466,20 +463,15 @@ class FiestaCatalogSeeder extends Seeder
     }
 
     /**
-     * Sample photos as links in service_images (first = primary). A service whose provider has
+     * Sample photos as links in services.images (first = primary). A service whose provider has
      * uploaded their own photos is left alone.
      */
     private function seedImages(Service $service, array $ids): void
     {
-        $existing = ServiceImage::where('service_id', $service->id)->get();
-        if ($existing->contains(fn (ServiceImage $img) => $img->isStoredFile())) {
-            return;
+        if (collect($service->imagePaths())->contains(fn ($p) => ImageStore::isStored($p))) {
+            return; // the provider's own (or already imported) photos stay
         }
-        ServiceImage::where('service_id', $service->id)->delete();
-        foreach (array_values($ids) as $i => $id) {
-            ServiceImage::create(['service_id' => $service->id, 'path' => self::IMG.$id, 'is_primary' => $i === 0, 'sort_order' => $i]);
-        }
-        $service->unsetRelation('serviceImages');
+        $service->forceFill(['images' => array_map(fn ($id) => self::IMG.$id, array_values($ids))])->save();
     }
 
     /** The pivot has soft deletes and a unique (service_id, event_type_id), so rows are restored, not re-inserted. */
@@ -620,7 +612,7 @@ class FiestaCatalogSeeder extends Seeder
             if (! empty($provider->portfolio)) {
                 continue;
             }
-            $photos = Service::where('vendor_id', $provider->id)->get()->flatMap(fn (Service $s) => $s->images)->unique()->values()->all();
+            $photos = Service::where('vendor_id', $provider->id)->get()->flatMap(fn (Service $s) => $s->imagePaths())->unique()->values()->all();
             $provider->forceFill(['portfolio' => $photos])->save();
         }
     }

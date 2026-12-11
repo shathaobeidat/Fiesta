@@ -41,7 +41,7 @@ class PackageCartService
             ->where('is_active', true)
             ->where(fn ($q) => $q->where('type', Package::TYPE_FIESTA)
                 ->orWhere(fn ($ai) => $ai->where('type', Package::TYPE_AI)->where('customer_id', $customer->id)))
-            ->with(['items' => fn ($q) => $q->orderBy('id'), 'items.service.vendor', 'items.service.rule', 'items.service.category'])
+            ->with(['items' => fn ($q) => $q->orderBy('id'), 'items.service.vendor', 'items.service.category'])
             ->first();
     }
 
@@ -182,7 +182,7 @@ class PackageCartService
         return match ($reason) {
             'too_soon' => __('":service" must be booked at least :period ahead. The earliest possible date is :earliest.', [
                 'service' => $name,
-                'period' => $this->daysLabel((int) ($service->rule?->advance_notice_days ?? 0), $locale),
+                'period' => $this->daysLabel((int) ($service->advance_notice_days ?? 0), $locale),
                 'earliest' => CarbonImmutable::parse($day['earliest_date'])->locale($locale)->translatedFormat('l j F'),
             ]),
             'past' => __('The event date has already passed. Please choose a future date.'),

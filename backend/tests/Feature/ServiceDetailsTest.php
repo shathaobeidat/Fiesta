@@ -6,7 +6,6 @@ use App\Models\BlockedDate;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\Service;
-use App\Models\ServiceRule;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Concerns\BooksServices;
@@ -49,7 +48,7 @@ class ServiceDetailsTest extends TestCase
                 ]],
             ],
         ])->save();
-        ServiceRule::where('service_id', $this->cake->id)->update(['min_quantity' => 2, 'max_quantity' => 10]);
+        $this->cake->forceFill(['min_quantity' => 2, 'max_quantity' => 10])->save();
     }
 
     protected function tearDown(): void

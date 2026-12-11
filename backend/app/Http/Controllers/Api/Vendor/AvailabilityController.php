@@ -7,7 +7,6 @@ use App\Models\BlockedDate;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Service;
-use App\Models\ServiceRule;
 use App\Services\Booking\AvailabilityService;
 use App\Services\Vendor\VendorBookings;
 use Carbon\CarbonImmutable;
@@ -46,7 +45,7 @@ class AvailabilityController extends Controller
         $from = $month->startOfMonth()->toDateString();
         $to = $month->endOfMonth()->toDateString();
 
-        $services = $vendor->services()->with('rule')->orderByDesc('is_active')->orderBy('name')->get();
+        $services = $vendor->services()->orderByDesc('is_active')->orderBy('name')->get();
         $selected = isset($data['service_id']) ? $services->firstWhere('id', (int) $data['service_id']) : null;
         if (isset($data['service_id']) && ! $selected) {
             abort(404);
@@ -57,11 +56,11 @@ class AvailabilityController extends Controller
             'today' => VendorBookings::today()->toDateString(),
             'week_starts_on' => 'sat',
             'hours' => AvailabilityService::hours(),
-            // The "All services" rule: combined limits and an advance notice for every service.
-            'limits' => ['max_daily_bookings' => $vendor->max_daily_bookings, 'max_weekly_bookings' => $vendor->max_weekly_bookings, 'advance_notice_days' => $vendor->advance_notice_days],
+            // The "All services" rule: daily and weekly limits that count all services together.
+            'limits' => ['max_daily_bookings' => $vendor->max_daily_bookings, 'max_weekly_bookings' => $vendor->max_weekly_bookings],
             'services' => $services->map(fn (Service $s) => [
                 'id' => $s->id, 'name' => $s->name, 'name_ar' => $s->name_ar, 'is_active' => (bool) $s->is_active,
-                'rule' => $this->rule($s->rule),
+                'rule' => $this->rule($s),
             ])->values(),
             // Blocked days of this month (one-time dates and the month's days of monthly rules),
             // and every monthly rule, for the list the provider manages.
@@ -77,15 +76,14 @@ class AvailabilityController extends Controller
     }
 
     /**
-     * PATCH /api/vendor/availability/limits { max_daily_bookings, max_weekly_bookings, advance_notice_days, preview }
-     * The "All services" rule. All three empty removes it.
+     * PATCH /api/vendor/availability/limits { max_daily_bookings, max_weekly_bookings, preview }
+     * The "All services" rule (combined limits). Both empty removes it.
      */
     public function updateLimits(Request $request): JsonResponse
     {
         $data = $request->validate([
             'max_daily_bookings' => ['present', 'nullable', 'integer', 'min:1', 'max:1000'],
             'max_weekly_bookings' => ['present', 'nullable', 'integer', 'min:1', 'max:5000'],
-            'advance_notice_days' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:365'],
             'preview' => ['sometimes', 'boolean'],
         ]);
         $this->weeklyAtLeastDaily($data['max_daily_bookings'], $data['max_weekly_bookings'], 'max_weekly_bookings');
@@ -94,12 +92,11 @@ class AvailabilityController extends Controller
         $impact = $this->limitImpact($this->bookings($vendor->id, VendorBookings::today()->toDateString()), $data['max_daily_bookings'], $data['max_weekly_bookings'], 'provider');
 
         if (! ($data['preview'] ?? false)) {
-            $vendor->forceFill(['max_daily_bookings' => $data['max_daily_bookings'], 'max_weekly_bookings' => $data['max_weekly_bookings']]
-                + (array_key_exists('advance_notice_days', $data) ? ['advance_notice_days' => $data['advance_notice_days']] : []))->save();
+            $vendor->forceFill(['max_daily_bookings' => $data['max_daily_bookings'], 'max_weekly_bookings' => $data['max_weekly_bookings']])->save();
         }
 
         return response()->json([
-            'data' => ['max_daily_bookings' => $vendor->max_daily_bookings, 'max_weekly_bookings' => $vendor->max_weekly_bookings, 'advance_notice_days' => $vendor->advance_notice_days],
+            'data' => ['max_daily_bookings' => $vendor->max_daily_bookings, 'max_weekly_bookings' => $vendor->max_weekly_bookings],
             'impact' => $impact,
             'saved' => ! ($data['preview'] ?? false),
         ]);
@@ -108,7 +105,7 @@ class AvailabilityController extends Controller
     /** PATCH /api/vendor/services/{id}/availability { advance_notice_days, daily_limit, weekly_limit, preview } */
     public function updateService(Request $request, int $id): JsonResponse
     {
-        $service = $request->user()->services()->with('rule')->findOrFail($id);
+        $service = $request->user()->services()->findOrFail($id);
         $data = $request->validate([
             'advance_notice_days' => ['required', 'integer', 'min:0', 'max:365'],
             'daily_limit' => ['present', 'nullable', 'integer', 'min:1', 'max:1000'],
@@ -121,16 +118,14 @@ class AvailabilityController extends Controller
         $impact = $this->limitImpact($future, $data['daily_limit'], $data['weekly_limit'], 'service');
 
         if (! ($data['preview'] ?? false)) {
-            $rule = $service->rule ?? new ServiceRule(['service_id' => $service->id, 'min_quantity' => 1, 'max_quantity' => 1]);
-            $rule->fill([
+            $service->forceFill([
                 'advance_notice_days' => $data['advance_notice_days'],
                 'daily_limit' => $data['daily_limit'],
                 'weekly_limit' => $data['weekly_limit'],
             ])->save();
-            $service->setRelation('rule', $rule);
         }
 
-        return response()->json(['data' => ['service_id' => $service->id, 'rule' => $this->rule($service->rule)], 'impact' => $impact, 'saved' => ! ($data['preview'] ?? false)]);
+        return response()->json(['data' => ['service_id' => $service->id, 'rule' => $this->rule($service)], 'impact' => $impact, 'saved' => ! ($data['preview'] ?? false)]);
     }
 
     /**
@@ -215,15 +210,16 @@ class AvailabilityController extends Controller
 
     // ---------------------------------------------------------------------
 
-    private function rule(?ServiceRule $rule): ?array
+    /** The service's booking rules, in the shape the page has always read. */
+    private function rule(Service $service): array
     {
-        return $rule ? [
-            'advance_notice_days' => $rule->advance_notice_days,
-            'daily_limit' => $rule->daily_limit,
-            'weekly_limit' => $rule->weekly_limit,
-            'min_quantity' => $rule->min_quantity,
-            'max_quantity' => $rule->max_quantity,
-        ] : null;
+        return [
+            'advance_notice_days' => $service->advance_notice_days,
+            'daily_limit' => $service->daily_limit,
+            'weekly_limit' => $service->weekly_limit,
+            'min_quantity' => $service->min_quantity,
+            'max_quantity' => $service->max_quantity,
+        ];
     }
 
     private function weeklyAtLeastDaily(?int $daily, ?int $weekly, string $field): void

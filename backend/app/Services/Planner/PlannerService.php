@@ -141,8 +141,8 @@ class PlannerService
                     'pricing_method' => $s->pricing_method,
                     'unit_price_jod' => $c['line']['quote']['unit_price'],
                     'default_quantity' => $c['quantity'],
-                    'min_quantity' => (int) ($s->rule?->min_quantity ?? 1),
-                    'max_quantity' => (int) ($s->rule?->max_quantity ?? 1),
+                    'min_quantity' => (int) ($s->min_quantity ?? 1),
+                    'max_quantity' => (int) ($s->max_quantity ?? 1),
                     'total_jod_for_default_quantity' => $c['line']['quote']['subtotal'],
                 ];
             }
@@ -245,7 +245,7 @@ class PlannerService
                 'name' => __('planner.package_name', ['occasion' => $eventType?->name ?? 'Celebration', 'level' => $levelName], 'en'),
                 'name_ar' => __('planner.package_name', ['occasion' => $eventType?->name_ar ?? 'احتفال', 'level' => $levelName], 'ar'),
                 'description' => $explanation,
-                'image_url' => $selection[0][0]->serviceImages->first()?->path, // stored path (or an older link)
+                'image_url' => $selection[0][0]->imagePaths()[0] ?? null, // stored path
                 'event_type_id' => $eventType?->id,
                 'event_date' => $filters['event_date'],
                 'guest_count' => $filters['guest_count'],

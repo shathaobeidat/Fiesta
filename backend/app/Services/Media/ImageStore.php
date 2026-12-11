@@ -2,7 +2,6 @@
 
 namespace App\Services\Media;
 
-use App\Models\ServiceImage;
 use App\Models\User;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
@@ -75,10 +74,12 @@ class ImageStore
         self::disk()->delete($path);
     }
 
-    /** Whether any record still uses this path (service photos, provider logos/portfolios, avatars). */
+    /** Whether any record still uses this path (service photos, provider logos/portfolios, avatars, categories, packages). */
     public static function isReferenced(string $path): bool
     {
-        if (ServiceImage::where('path', $path)->exists()) {
+        // Service photos and portfolios are JSON lists; the path is quoted inside them.
+        $quoted = '%'.addcslashes(json_encode($path), '%_\\').'%';
+        if (DB::table('services')->where('images', 'like', $quoted)->exists()) {
             return true;
         }
         if (User::withTrashed()->where('business_logo', $path)->orWhere('avatar', $path)->exists()) {
@@ -88,7 +89,6 @@ class ImageStore
             return true;
         }
 
-        // Portfolios are JSON lists; the path is quoted inside them.
-        return DB::table('users')->where('portfolio', 'like', '%'.addcslashes(json_encode($path), '%_\\').'%')->exists();
+        return DB::table('users')->where('portfolio', 'like', $quoted)->exists();
     }
 }

@@ -48,7 +48,7 @@ class DemoReviewsSeeder extends Seeder
                     continue; // already seeded
                 }
 
-                $service = Service::bookable()->with('rule')->where('name', $serviceName)->first();
+                $service = Service::bookable()->where('name', $serviceName)->first();
                 if (! $service) {
                     $this->command?->warn("Skipped: service \"{$serviceName}\" not found.");
                     continue;
@@ -124,7 +124,7 @@ class DemoReviewsSeeder extends Seeder
     /** The provider's minimum quantity (per item / hours) or guests (per person); fixed-price services count once. */
     private function amounts(Service $service): array
     {
-        $min = max(1, (int) ($service->rule?->min_quantity ?? 1));
+        $min = max(1, (int) ($service->min_quantity ?? 1));
 
         return match ($service->pricing_method) {
             'per_person' => [1, $min],

@@ -402,14 +402,12 @@ class VendorDashboardTest extends TestCase
         $this->asVendor()->patchJson('/api/vendor/availability/limits', ['max_daily_bookings' => null, 'max_weekly_bookings' => 10])->assertOk();
         $this->assertSame(10, $this->vendor->fresh()->max_weekly_bookings);
 
-        // "All services" rule: an advance notice for every service (the longer notice wins); removing it reopens.
-        $this->assertTrue($this->day($this->rivalService, '2027-01-09')['bookable'] ?? true);
+        // The "All services" rule has no advance notice any more (removed 2026-12-11): a sent value is ignored,
+        // and only each service's own notice counts.
         $this->asVendor()->patchJson('/api/vendor/availability/limits', ['max_daily_bookings' => null, 'max_weekly_bookings' => null, 'advance_notice_days' => 10])
-            ->assertOk()->assertJsonPath('data.advance_notice_days', 10);
-        $this->assertSame('too_soon', $this->day($this->cake, '2027-01-09')['reason']);
-        $this->assertTrue($this->day($this->rivalService, '2027-01-09')['bookable']); // other providers unaffected
-        $this->asVendor()->patchJson('/api/vendor/availability/limits', ['max_daily_bookings' => null, 'max_weekly_bookings' => null, 'advance_notice_days' => null])->assertOk();
-        $this->assertNotSame('too_soon', $this->day($this->cake, '2027-01-20')['reason']);
+            ->assertOk()->assertJsonMissingPath('data.advance_notice_days');
+        $this->assertNotSame('too_soon', $this->day($this->cake, '2027-01-09')['reason']);
+        $this->asVendor()->getJson('/api/vendor/availability')->assertOk()->assertJsonMissingPath('data.limits.advance_notice_days');
     }
 
     private function day(Service $service, string $date): array

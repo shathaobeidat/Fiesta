@@ -26,7 +26,7 @@ class ServiceCardResource extends JsonResource
             'pricing_method' => $this->pricing_method,
             // Booked by the hour (photography): the price is per hour and the quantity is hours.
             'hourly' => $this->isHourly(),
-            'image' => $this->images[0] ?? null, // the primary photo
+            'image' => $this->image_urls[0] ?? null, // the primary photo
             'rating' => $rating !== null ? round((float) $rating, 1) : null,
             'reviews_count' => (int) ($this->reviews_count ?? 0),
             'category' => $this->whenLoaded('category', fn () => [

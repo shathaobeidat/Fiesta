@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\ServiceImage;
 use App\Models\User;
 use App\Services\Media\ImageStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -118,7 +117,7 @@ class ProfileImagesTest extends TestCase
         $this->upload('/api/vendor/profile/logo', ['image' => $this->img()])->assertOk();
         $path = $this->vendor->fresh()->business_logo;
         // The same file is also used as a service photo.
-        ServiceImage::create(['service_id' => $this->makeService()->id, 'path' => $path, 'is_primary' => true]);
+        $this->makeService()->forceFill(['images' => [$path]])->save();
 
         $this->actingAs($this->vendor)->deleteJson('/api/vendor/profile/logo')->assertOk();
         Storage::disk('public')->assertExists($path);
