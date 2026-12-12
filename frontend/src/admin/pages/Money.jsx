@@ -118,7 +118,6 @@ export function OrderPage() {
                 </div>
               </section>
             )}
-            <div className="note" style={{ marginTop: 22 }}><Icon name="lock" /><span>Paid orders cannot be edited or cancelled here. Each vendor updates the fulfillment status of their own booking, and only the vendor can cancel it (with a full refund).</span></div>
           </>
         )}
     </DetailPage>
@@ -229,7 +228,6 @@ export function Payments() {
           onPage={(page) => set({ page })}
         />
       </section>
-      <div className="note" style={{ marginTop: 16, maxWidth: 820 }}><Icon name="info" /><span>Payments are created by Stripe Checkout and confirmed by Stripe&apos;s webhook; they cannot be edited here. Refunds are issued automatically when a vendor cancels a paid booking.</span></div>
     </>
   )
 }
@@ -399,7 +397,6 @@ export function Finance() {
           onPage={(page) => set({ page })}
         />
       </section>
-      <div className="note" style={{ marginTop: 16, maxWidth: 820 }}><Icon name="info" /><span>Customer payments are taken through Stripe; vendor payouts are not automated. A vendor earning becomes available once its booking is delivered: transfer it outside Fiesta, then use “Record transfer” on that earning with the transfer reference. This creates the vendor payout and marks the earning as paid.</span></div>
     </>
   )
 }

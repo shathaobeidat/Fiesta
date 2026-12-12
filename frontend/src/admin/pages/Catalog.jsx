@@ -219,10 +219,6 @@ export function Catalog() {
       </div>
       <TaxonomyPanel id="panel-categories" cfg={SECTIONS.categories} hidden={tab !== 'categories'} />
       <TaxonomyPanel id="panel-event-types" cfg={SECTIONS['event-types']} hidden={tab !== 'event-types'} />
-      <div className="note" style={{ marginTop: 16, maxWidth: 760 }}>
-        <Icon name="info" />
-        <span>Categories and event types are never deleted, because services and past orders refer to them. Deactivate one to stop it being offered for new services. Services link to event types many-to-many; vendors manage their own services (see Services).</span>
-      </div>
     </>
   )
 }
@@ -276,10 +272,6 @@ export function Services() {
           onPage={(page) => set({ page })}
         />
       </section>
-      <div className="note" style={{ marginTop: 16, maxWidth: 820 }}>
-        <Icon name="info" />
-        <span>Vendors manage their own services; this page is read-only. “Bookable” means the service, its category and its vendor are all active and approved. To stop a service from being booked, deactivate its category or disable the vendor.</span>
-      </div>
     </>
   )
 }
@@ -319,7 +311,6 @@ export function ServicePage() {
             </section>
           </div>
           <p className="hint" style={{ marginTop: 22 }}>Times booked counts paid bookings that are going ahead or were delivered. Cancelled or refunded bookings and checkouts that were never paid are not counted.</p>
-          <div className="note" style={{ marginTop: 14 }}><Icon name="lock" /><span>Services are managed by their vendor. Admin actions on a single service are not available in the API yet.</span></div>
         </>
       )}
     </DetailPage>

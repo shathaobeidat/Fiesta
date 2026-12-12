@@ -1,7 +1,6 @@
 <?php
 
 namespace App\Http\Controllers\Admin;
-
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AdminResource;
 use App\Models\Order;
@@ -64,7 +63,6 @@ class AuthController extends Controller
             'data' => new AdminResource($request->user()),
             'meta' => [
                 'pending_vendor_applications' => User::vendors()->where('vendor_approval_status', 'pending')->count(),
-                // Paid bookings not completed yet (one order = one booking).
                 'orders_needing_follow_up' => Order::where('payment_status', 'paid')
                     ->whereIn('status', [Order::STATUS_ACTIVE, Order::STATUS_PREPARE, Order::STATUS_READY])
                     ->count(),
